@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>GH1 → GH2 Pear</title>
+  <defs>
+    <linearGradient id="pear" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="0.55" stop-color="#059669"/>
+      <stop offset="1" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 15.5c-.4-4 .6-7.5 3-10.5" fill="none" stroke="#064E3B" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M34.5 11.5c2.5-5.5 9-7.6 15-5.8-1.8 5.8-8.6 8.9-15 5.8z" fill="#10B981"/>
+  <path d="M32 14.5c-5.3 0-8.4 4-8.9 9.2-.4 4.1-2.3 6.6-5.1 9.7-3.4 3.8-5.5 8-5.5 12.6C12.5 55 21.2 61.5 32 61.5S51.5 55 51.5 46c0-4.6-2.1-8.8-5.5-12.6-2.8-3.1-4.7-5.6-5.1-9.7-.5-5.2-3.6-9.2-8.9-9.2z" fill="url(#pear)"/>
+  <ellipse cx="24.5" cy="44" rx="3.6" ry="7.5" fill="#FFFFFF" opacity="0.25" transform="rotate(18 24.5 44)"/>
+</svg>

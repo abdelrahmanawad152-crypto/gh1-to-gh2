@@ -5,11 +5,14 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // Ensure Vercel always bundles the server-read JSON datasets
+  // (data/gh2-docs.json + data/rosetta-stone-seed.json) into each function.
   outputFileTracingIncludes: {
-    "/api/hopper": ["./data/gh2-docs.json", "./data/rosetta-stone-seed.json"],
-    "/docs/[category]/[slug]": ["./data/gh2-docs.json"],
-    "/rosetta": ["./data/gh2-docs.json", "./data/rosetta-stone-seed.json"],
-    "/": ["./data/gh2-docs.json"],
+    "/api/hopper": ["./data/**/*"],
+    "/docs/**": ["./data/**/*"],
+    "/docs": ["./data/**/*"],
+    "/rosetta": ["./data/**/*"],
+    "/": ["./data/**/*", "./public/data/rosetta-stone.json"],
   },
   turbopack: {
     rules: {

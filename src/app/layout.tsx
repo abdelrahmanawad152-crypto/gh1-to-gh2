@@ -15,10 +15,45 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const SITE_TITLE = "GH1 → GH2 — The Rhino 9 Grasshopper 2 Companion";
+const SITE_DESCRIPTION =
+  "An interactive companion for experienced Grasshopper 1 users moving to Grasshopper 2 in Rhino 9: scroll-driven 3D concepts, a live GH2 sandbox, a GH1→GH2 Rosetta Stone, and Hopper, an AI tutor grounded in 2,031 official docs.";
+
+// Absolute base for OpenGraph URLs: explicit override → Vercel production domain → local dev.
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "GH1 → GH2 — The Paradigm Shift",
-  description:
-    "Architectural guide and interactive sandbox for experienced Grasshopper 1 users entering Grasshopper 2 in Rhino 9.",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: "GH1 → GH2",
+  keywords: [
+    "Grasshopper 2",
+    "Grasshopper 1",
+    "Rhino 9",
+    "GH2",
+    "computational design",
+    "parametric design",
+    "Display Rules",
+    "Pin Modifiers",
+  ],
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "GH1 → GH2",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

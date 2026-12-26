@@ -57,9 +57,69 @@ interface HopperWorkspaceContextPayload {
   docSlug?: string | null;
 }
 
-const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
-const FALLBACK_MODEL =
-  PRIMARY_MODEL === "gemini-helium" ? "gemini-3.5-flash-lite" : "gemini-helium";
+const HELIUM_MODEL = "gemini-helium" as const;
+const FLASH_LITE_MODEL = "gemini-3.5-flash-lite" as const;
+type SupportedHopperModel = typeof HELIUM_MODEL | typeof FLASH_LITE_MODEL;
+
+const PRIMARY_MODEL: SupportedHopperModel =
+  process.env.GEMINI_MODEL?.trim() === FLASH_LITE_MODEL
+    ? FLASH_LITE_MODEL
+    : HELIUM_MODEL;
+const FALLBACK_MODEL: SupportedHopperModel = FLASH_LITE_MODEL;
+
+// ---------------------------------------------------------------------------
+// Lightweight abuse safeguards (per serverless instance, in-memory only)
+// ---------------------------------------------------------------------------
+const MAX_QUESTION_CHARS = 1_200;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const RATE_LIMIT_MAX_TRACKED_IPS = 5_000;
+const rateLimitBuckets = new Map<string, number[]>();
+
+function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function pruneRateLimitBuckets(windowStart: number) {
+  for (const [ip, stamps] of rateLimitBuckets) {
+    if (stamps.length === 0 || stamps[stamps.length - 1] <= windowStart) {
+      rateLimitBuckets.delete(ip);
+    }
+  }
+  // Hard cap: evict oldest-inserted entries if still oversized.
+  while (rateLimitBuckets.size > RATE_LIMIT_MAX_TRACKED_IPS) {
+    const oldest = rateLimitBuckets.keys().next().value;
+    if (oldest === undefined) break;
+    rateLimitBuckets.delete(oldest);
+  }
+}
+
+function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const recent = (rateLimitBuckets.get(ip) ?? []).filter((t) => t > windowStart);
+
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    rateLimitBuckets.set(ip, recent);
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((recent[0] + RATE_LIMIT_WINDOW_MS - now) / 1000)
+    );
+    return { allowed: false, retryAfterSec };
+  }
+
+  recent.push(now);
+  rateLimitBuckets.set(ip, recent);
+  if (rateLimitBuckets.size > RATE_LIMIT_MAX_TRACKED_IPS) {
+    pruneRateLimitBuckets(windowStart);
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
 
 const STOP_WORDS = new Set([
   "what",
@@ -456,6 +516,20 @@ function buildScriptingSupplement(
      out_pear = Pear(geo, meta={**brep_pear.meta, 'Building.Floor': floor + 1})`;
 }
 
+function shouldFallbackFromHelium(err: unknown): boolean {
+  const raw = err instanceof Error ? `${err.name} ${err.message}` : String(err ?? "");
+  if (/API_KEY_INVALID|invalid api key|401\b/i.test(raw)) {
+    return false;
+  }
+  return (
+    /\b(429|408|500|502|503|504|403|404)\b/i.test(raw) ||
+    /RESOURCE_EXHAUSTED|DEADLINE_EXCEEDED|UNAVAILABLE|INTERNAL/i.test(raw) ||
+    /rate[\s_-]?limit|quota|too many requests|timeout|timed out|abort|etimedout|overloaded|fetch failed/i.test(
+      raw
+    )
+  );
+}
+
 function formatGeminiError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err ?? "Unknown Gemini error");
   try {
@@ -505,21 +579,68 @@ export async function GET() {
     rosettaEntries: cachedRosetta.length,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     model: PRIMARY_MODEL,
+    fallbackModel: FALLBACK_MODEL,
+    availableModels: [HELIUM_MODEL, FLASH_LITE_MODEL],
   });
 }
 
 export async function POST(req: NextRequest) {
+  const rate = checkRateLimit(getClientIp(req));
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many requests",
+        mode: "local-grounded",
+        model: null,
+        answer: `🍐 Whoa, you're out-pacing my solver! I can take up to **${RATE_LIMIT_MAX_REQUESTS} questions per minute**. Give me about **${rate.retryAfterSec}s** to recompute, then fire away — the Docs and Rosetta Stone pages stay fully available in the meantime.`,
+        iconEquation: "🍐 Recomputing…",
+        citations: [],
+        geminiError: null,
+      },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
+    );
+  }
+
   try {
     ensureIndexLoaded();
     const body = (await req.json()) as {
       question?: unknown;
+      model?: unknown;
+      preferredModel?: unknown;
       history?: unknown;
       context?: HopperWorkspaceContextPayload;
     };
 
+    const requestedRaw =
+      typeof body.model === "string"
+        ? body.model.trim()
+        : typeof body.preferredModel === "string"
+        ? body.preferredModel.trim()
+        : "";
+    const requestedModel: SupportedHopperModel =
+      requestedRaw === FLASH_LITE_MODEL || requestedRaw === "flash-lite"
+        ? FLASH_LITE_MODEL
+        : requestedRaw === HELIUM_MODEL || requestedRaw === "helium"
+        ? HELIUM_MODEL
+        : PRIMARY_MODEL;
+
     const question = typeof body.question === "string" ? body.question.trim() : "";
     if (!question) {
       return NextResponse.json({ error: "Missing question" }, { status: 400 });
+    }
+    if (question.length > MAX_QUESTION_CHARS) {
+      return NextResponse.json(
+        {
+          error: "Question too long",
+          mode: "local-grounded",
+          model: null,
+          answer: `🍐 That's a big data tree! Your question is **${question.length.toLocaleString("en-US")} characters** — I can handle up to **${MAX_QUESTION_CHARS.toLocaleString("en-US")}**. Try trimming it down to the core GH1 habit or GH2 concept you're stuck on, and I'll dig in.`,
+          iconEquation: "🍐 Trim the tree",
+          citations: [],
+          geminiError: null,
+        },
+        { status: 413 }
+      );
     }
 
     const sanitizedHistory = sanitizeHistory(body.history);
@@ -638,18 +759,23 @@ Communication & Teaching Rules:
 
     const ai = new GoogleGenAI({
       apiKey,
-      httpOptions: { timeout: 25_000 },
+      httpOptions: { timeout: 20_000 },
     });
 
+    const modelsToTry: SupportedHopperModel[] =
+      requestedModel === HELIUM_MODEL
+        ? [HELIUM_MODEL, FALLBACK_MODEL]
+        : [FLASH_LITE_MODEL];
+
     let lastGeminiError: string | null = null;
-    for (const model of [PRIMARY_MODEL, FALLBACK_MODEL]) {
+    for (const model of modelsToTry) {
       try {
         const interaction = await ai.interactions.create({
           model,
           system_instruction: systemInstruction,
           store: false,
           generation_config: {
-            thinking_level: "low",
+            thinking_level: model === HELIUM_MODEL ? "low" : "minimal",
           },
           input: steps,
         });
@@ -659,6 +785,7 @@ Communication & Teaching Rules:
           return NextResponse.json({
             mode: "gemini-rag",
             model,
+            fallbackUsed: model !== requestedModel,
             answer,
             iconEquation,
             citations,
@@ -669,6 +796,9 @@ Communication & Teaching Rules:
       } catch (err) {
         lastGeminiError = formatGeminiError(err);
         console.warn(`[Hopper API] Model ${model} failed:`, lastGeminiError);
+        if (model === HELIUM_MODEL && !shouldFallbackFromHelium(err)) {
+          break;
+        }
       }
     }
 

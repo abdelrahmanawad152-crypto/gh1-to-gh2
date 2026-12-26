@@ -276,6 +276,7 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
 
   const activeBeatRef = useRef<BeatId>("ch0-hero");
   const hasDepartedRef = useRef(false);
+  const departOverrideUntilRef = useRef<number>(0);
 
   // Continuous scroll telemetry in mutable ref (zero per-frame React re-renders)
   const scrollMetricsRef = useRef<ScrollMetricsSnapshot>({
@@ -409,7 +410,23 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       setActiveBeat(nextActive);
     }
 
-    const nextDeparted = y > 180;
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    let nextDeparted: boolean;
+    if (now < departOverrideUntilRef.current) {
+      nextDeparted = true;
+    } else {
+      const ch0El = beatElementsRef.current.get("ch0-hero");
+      const perchEl = welcomePerchRef.current;
+      if (ch0El && perchEl) {
+        const ch0Rect = ch0El.getBoundingClientRect();
+        const perchRect = perchEl.getBoundingClientRect();
+        nextDeparted = ch0Rect.bottom <= vh * 0.58 || perchRect.top <= 88;
+      } else if (ch0El) {
+        nextDeparted = ch0El.getBoundingClientRect().bottom <= vh * 0.58;
+      } else {
+        nextDeparted = y > 180;
+      }
+    }
     if (nextDeparted !== hasDepartedRef.current) {
       hasDepartedRef.current = nextDeparted;
       setHasDepartedHero(nextDeparted);
@@ -447,6 +464,18 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       } else {
         const travel = Math.max(0, beatEl.offsetHeight - window.innerHeight);
         offsetTop = beatEl.getBoundingClientRect().top + window.scrollY + travel * 0.56;
+      }
+    }
+
+    const staysInChapter0 = target === "ch0-hero" || target.startsWith("#beat-0");
+    if (staysInChapter0) {
+      departOverrideUntilRef.current = 0;
+    } else {
+      departOverrideUntilRef.current =
+        (typeof performance !== "undefined" ? performance.now() : 0) + 1250;
+      if (!hasDepartedRef.current) {
+        hasDepartedRef.current = true;
+        setHasDepartedHero(true);
       }
     }
 
@@ -515,9 +544,7 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       openAskHopper(custom.detail?.question);
     };
 
-    if (!lenis) {
-      window.addEventListener("scroll", onScroll, { passive: true });
-    }
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("gh2:scroll-to", onScrollToEvent);
     window.addEventListener("gh2:ask-hopper", onAskHopperEvent);
@@ -530,9 +557,8 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       if (lenis) {
         lenis.destroy();
         lenisRef.current = null;
-      } else {
-        window.removeEventListener("scroll", onScroll);
       }
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("gh2:scroll-to", onScrollToEvent);
       window.removeEventListener("gh2:ask-hopper", onAskHopperEvent);

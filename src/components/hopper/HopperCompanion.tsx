@@ -121,6 +121,12 @@ function BeatIconographySvg({ beat }: { beat: BeatId }) {
   }
 }
 
+type PointSource = { x: number; y: number } | (() => { x: number; y: number });
+
+function resolvePoint(src: PointSource): { x: number; y: number } {
+  return typeof src === "function" ? src() : src;
+}
+
 export function HopperCompanion({ standalone = false }: { standalone?: boolean }) {
   const journey = useOptionalJourneyScroll();
   const pathname = usePathname();
@@ -169,6 +175,7 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
   const prevBeatRef = useRef<BeatId>(activeBeat);
   const posRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const flightRafRef = useRef<number>(0);
+  const moodResetTimerRef = useRef<number>(0);
 
   const [mood, setMood] = useState<HopperMood>("idle");
   const [hovered, setHovered] = useState(false);
@@ -197,43 +204,67 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     posRef.current = { x, y };
     if (spriteBoxRef.current) {
       spriteBoxRef.current.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      if (typeof window !== "undefined") {
+        const offPointer = y > window.innerHeight + 32 || y < -72;
+        const offVisual = y > window.innerHeight + 64 || y < -96;
+        spriteBoxRef.current.style.pointerEvents = offPointer ? "none" : "auto";
+        spriteBoxRef.current.style.opacity = offVisual ? "0" : "1";
+      }
     }
   }, []);
 
   const runParabolicFlight = useCallback(
     (
-      from: { x: number; y: number },
-      to: { x: number; y: number },
+      fromSource: PointSource,
+      toSource: PointSource,
       arcHeight: number,
-      splashOnLand: boolean
+      splashOnLand: boolean,
+      landingMood: HopperMood = "idle"
     ) => {
       if (flightRafRef.current) {
         window.cancelAnimationFrame(flightRafRef.current);
+      }
+      if (moodResetTimerRef.current) {
+        window.clearTimeout(moodResetTimerRef.current);
+        moodResetTimerRef.current = 0;
       }
 
       const reduced =
         window.matchMedia &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduced) {
-        applySpritePosition(to.x, to.y);
+        const end = resolvePoint(toSource);
+        applySpritePosition(end.x, end.y);
         velocityRef.current = { vx: 0, vy: 0 };
-        setMood("idle");
+        flightRafRef.current = window.requestAnimationFrame(() => {
+          flightRafRef.current = 0;
+          setMood(landingMood);
+          if (landingMood === "boop") {
+            moodResetTimerRef.current = window.setTimeout(() => setMood("idle"), 650);
+          }
+        });
         return;
       }
 
-      setMood("crouch");
       const crouchMs = 120;
       const leapMs = 460;
       const startTime = performance.now();
-      let lastX = from.x;
-      let lastY = from.y;
+      let takeoffOrigin = resolvePoint(fromSource);
+      let lastX = takeoffOrigin.x;
+      let lastY = takeoffOrigin.y;
+      let crouchStarted = false;
       let leaped = false;
 
       const step = (now: number) => {
         const elapsed = now - startTime;
 
         if (elapsed < crouchMs) {
-          applySpritePosition(from.x, from.y);
+          if (!crouchStarted) {
+            crouchStarted = true;
+            setMood("crouch");
+          }
+          const curFrom = resolvePoint(fromSource);
+          applySpritePosition(curFrom.x, curFrom.y);
           velocityRef.current = { vx: 0, vy: 2.5 };
           flightRafRef.current = window.requestAnimationFrame(step);
           return;
@@ -241,14 +272,22 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
 
         if (!leaped) {
           leaped = true;
+          takeoffOrigin = resolvePoint(fromSource);
+          lastX = takeoffOrigin.x;
+          lastY = takeoffOrigin.y;
           setMood("leap");
-          splashRef.current?.triggerSplash(from.x + 26, from.y + 44, "leap");
+          splashRef.current?.triggerSplash(
+            takeoffOrigin.x + 26,
+            takeoffOrigin.y + 44,
+            "leap"
+          );
         }
 
+        const curTo = resolvePoint(toSource);
         const t = Math.min(1, (elapsed - crouchMs) / leapMs);
         const eased = 1 - Math.pow(1 - t, 3);
-        const x = from.x + (to.x - from.x) * eased;
-        const linearY = from.y + (to.y - from.y) * eased;
+        const x = takeoffOrigin.x + (curTo.x - takeoffOrigin.x) * eased;
+        const linearY = takeoffOrigin.y + (curTo.y - takeoffOrigin.y) * eased;
         const arcOffset = Math.sin(t * Math.PI) * arcHeight;
         const y = linearY - arcOffset;
 
@@ -261,10 +300,13 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
           flightRafRef.current = window.requestAnimationFrame(step);
         } else {
           velocityRef.current = { vx: 0, vy: 0 };
-          setMood("idle");
+          setMood(landingMood);
           flightRafRef.current = 0;
           if (splashOnLand) {
-            splashRef.current?.triggerSplash(to.x + 26, to.y + 44, "land");
+            splashRef.current?.triggerSplash(curTo.x + 26, curTo.y + 44, "land");
+          }
+          if (landingMood === "boop") {
+            moodResetTimerRef.current = window.setTimeout(() => setMood("idle"), 650);
           }
         }
       };
@@ -274,7 +316,7 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     [applySpritePosition]
   );
 
-  // Listen for global ask-hopper (standalone routes) and hopper-cheer events
+  // Listen for global ask-hopper (standalone routes), hopper-cheer, and perch actions
   useEffect(() => {
     const onStandaloneAsk = (e: Event) => {
       if (journey) return;
@@ -290,19 +332,35 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
       setHopperNapping(false);
       setMood("boop");
       setToastText(custom.detail?.message ?? "Mission Cleared! 🍐");
-      const dock = getDockOrigin();
-      const target = hasDepartedHero ? dock : getPerchOrigin();
+      const getActiveOrigin = () => (hasDepartedHero ? getDockOrigin() : getPerchOrigin());
+      const target = getActiveOrigin();
       splashRef.current?.triggerSplash(target.x + 26, target.y + 44, "boop");
-      runParabolicFlight(target, target, 46, true);
-      window.setTimeout(() => setMood("idle"), 750);
+      runParabolicFlight(getActiveOrigin, getActiveOrigin, 46, true, "boop");
       window.setTimeout(() => setToastText(null), 2200);
+    };
+
+    const onPerchAction = (e: Event) => {
+      const custom = e as CustomEvent<{ action?: "boop" | "trick" }>;
+      const action = custom.detail?.action;
+      if (!action) return;
+      setHopperNapping(false);
+      const getActiveOrigin = () => (hasDepartedHero ? getDockOrigin() : getPerchOrigin());
+      const p = getActiveOrigin();
+      if (action === "boop") {
+        splashRef.current?.triggerSplash(p.x + 26, p.y + 44, "boop");
+        runParabolicFlight(getActiveOrigin, getActiveOrigin, 44, true, "boop");
+      } else if (action === "trick") {
+        runParabolicFlight(getActiveOrigin, getActiveOrigin, 24, true, "boop");
+      }
     };
 
     window.addEventListener("gh2:ask-hopper", onStandaloneAsk);
     window.addEventListener("gh2:hopper-cheer", onCheer);
+    window.addEventListener("gh2:hopper-perch-action", onPerchAction);
     return () => {
       window.removeEventListener("gh2:ask-hopper", onStandaloneAsk);
       window.removeEventListener("gh2:hopper-cheer", onCheer);
+      window.removeEventListener("gh2:hopper-perch-action", onPerchAction);
     };
   }, [
     getDockOrigin,
@@ -328,14 +386,11 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     prevDepartedRef.current = hasDepartedHero;
 
     if (prevDeparted !== hasDepartedHero) {
-      const from =
-        posRef.current.x === 0 && posRef.current.y === 0
-          ? hasDepartedHero
-            ? getPerchOrigin()
-            : getDockOrigin()
-          : posRef.current;
-      const to = hasDepartedHero ? getDockOrigin() : getPerchOrigin();
-      runParabolicFlight(from, to, 118, true);
+      if (hasDepartedHero) {
+        runParabolicFlight(getPerchOrigin, getDockOrigin, 118, true);
+      } else {
+        runParabolicFlight(getDockOrigin, getPerchOrigin, 118, true);
+      }
       return;
     }
 
@@ -398,6 +453,9 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
       if (flightRafRef.current) {
         window.cancelAnimationFrame(flightRafRef.current);
       }
+      if (moodResetTimerRef.current) {
+        window.clearTimeout(moodResetTimerRef.current);
+      }
     };
   }, []);
 
@@ -452,9 +510,23 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
       {hasDepartedHero && (
         <div className="fixed bottom-4 right-20 z-40 flex flex-col items-end gap-2 sm:bottom-5 sm:right-24">
           {hopperScrollMode === "tutor-hints" && journey && (
-            <div className="liquid-glass-pill px-3 py-1 text-[11px] text-[#141517] max-w-[280px] truncate">
-              {beatMeta.tutorHint}
-            </div>
+            <button
+              type="button"
+              onClick={() => openAskHopper(beatMeta.suggestedQuestions[0])}
+              onPointerMove={updatePointerSheen}
+              title={beatMeta.tutorHint}
+              className="liquid-glass-pill liquid-glass-sheen flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-[#141517] max-w-[290px] hover:text-[#047857]"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#059669]/15 font-mono text-[10px] font-bold text-[#047857]"
+              >
+                ?
+              </span>
+              <span className="truncate">
+                Ask: {beatMeta.suggestedQuestions[0]}
+              </span>
+            </button>
           )}
           <div className="flex items-center gap-2">
             <button

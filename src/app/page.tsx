@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { JourneyClient, type JourneyDocStats } from "@/components/journey/JourneyClient";
+import { getAllTopicAtlasItems } from "@/lib/gh2-docs-server";
 
 export const dynamic = "force-dynamic";
 
@@ -35,5 +36,6 @@ function loadStats(): JourneyDocStats {
 
 export default function HomePage() {
   const stats = loadStats();
-  return <JourneyClient stats={stats} />;
+  const topics = getAllTopicAtlasItems();
+  return <JourneyClient stats={stats} topics={topics} />;
 }

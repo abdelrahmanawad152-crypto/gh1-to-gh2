@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Compass, Hash, Tag } from "lucide-react";
 import { plateauEase, useJourneyScroll } from "./JourneyScrollContext";
 import { updatePointerSheen } from "@/lib/gh2-search-client";
+import { ConceptHeader } from "./ConceptVisualPrimitives";
 
 export function Chapter1MetaDiagram() {
-  const { registerBeat, subscribeScroll, getScrollMetrics } = useJourneyScroll();
+  const { registerBeat, subscribeScroll, getScrollMetrics, openAskHopper } =
+    useJourneyScroll();
 
   const [manualAngle, setManualAngle] = useState<number | null>(null);
   const [overrideMode, setOverrideMode] = useState<"strong" | "weak">("strong");
@@ -25,7 +28,7 @@ export function Chapter1MetaDiagram() {
       louverGroupRef.current.setAttribute("transform", `rotate(${deg} 250 175)`);
     }
     if (coordReadoutRef.current) {
-      coordReadoutRef.current.textContent = `Transform(Rotate ${deg}°) → Axis.Normal# = (${nx.toFixed(2)}, ${(-ny).toFixed(2)}, 0.00)`;
+      coordReadoutRef.current.textContent = `Rotate(${deg}°) → Axis.Normal# = (${nx.toFixed(2)}, ${(-ny).toFixed(2)}, 0.00)`;
     }
     if (rotateLabelRef.current) {
       rotateLabelRef.current.textContent = `Rotate ${deg}°`;
@@ -64,72 +67,70 @@ export function Chapter1MetaDiagram() {
       aria-labelledby="beat-meta-heading"
       className="relative h-[180vh]"
     >
-      <div className="sticky top-0 flex min-h-screen flex-col justify-center px-6 py-20 md:px-12 bg-transparent">
+      <div className="sticky top-0 flex min-h-screen flex-col justify-center px-6 py-16 md:px-12 bg-transparent">
         <div
           onPointerMove={updatePointerSheen}
-          className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-6xl p-6 md:p-8 space-y-8"
+          className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-5xl p-4 md:p-6 space-y-4"
         >
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141517]/12 pb-5">
-            <div className="space-y-2 max-w-2xl">
-              <div className="tabular-mono text-[11px] uppercase tracking-[0.14em] text-[#059669]">
-                CHAPTER 01.2 · TRANSFORMABLE KEYS &amp; PIPELINE
+          <ConceptHeader
+            size="lg"
+            icon={<Hash className="h-3.5 w-3.5" />}
+            tag="01.2 · Transformable Meta"
+            title={
+              <>
+                Meta Data &amp; <span className="font-mono text-[#059669]">#</span> Keys
+              </>
+            }
+            titleId="beat-meta-heading"
+            subtitle="Append # so geometry transforms automatically update attached vectors and planes."
+            equation={{
+              gh1: "Static Keys",
+              gh2: "Axis.Normal#",
+              gh1Icon: <Tag className="h-3 w-3" />,
+              gh2Icon: <Compass className="h-3 w-3" />,
+            }}
+            askQuestion="Why does # at the end of a GH2 metadata key matter, and how do Strong vs Weak Meta Data Modifiers differ?"
+            onAsk={openAskHopper}
+            rightSlot={
+              <div className="flex items-center gap-2.5">
+                <label className="flex items-center gap-2 text-xs text-[#52555C]">
+                  <span ref={rotateLabelRef} className="tabular-mono">
+                    Rotate 0°
+                  </span>
+                  <input
+                    ref={sliderRef}
+                    type="range"
+                    min={0}
+                    max={85}
+                    defaultValue={0}
+                    onChange={(e) => setManualAngle(Number(e.target.value))}
+                    className="accent-[#059669] w-24"
+                  />
+                </label>
+                {manualAngle !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setManualAngle(null)}
+                    className="tabular-mono text-[10px] underline text-[#059669]"
+                  >
+                    Sync Scroll
+                  </button>
+                )}
               </div>
-              <h2
-                id="beat-meta-heading"
-                className="text-3xl md:text-5xl font-semibold tracking-[-0.035em] text-[#141517]"
-              >
-                Meta Data &amp; <span className="font-mono text-[#059669]">#</span> Transformable Keys
-              </h2>
-              <p className="text-sm md:text-base leading-relaxed text-[#52555C]">
-                Name keys in dot-separated{" "}
-                <code className="tabular-mono text-xs text-[#141517]">Word.Casing</code> (
-                <code className="tabular-mono text-xs">Display.Colour</code>,{" "}
-                <code className="tabular-mono text-xs">Building.Floor</code>). Append{" "}
-                <code className="tabular-mono text-xs font-semibold text-[#059669]">#</code> so
-                moving or rotating geometry automatically transforms attached vectors and planes.
-              </p>
-            </div>
+            }
+          />
 
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2 text-xs text-[#52555C]">
-                <span ref={rotateLabelRef} className="tabular-mono">
-                  Rotate 0°
-                </span>
-                <input
-                  ref={sliderRef}
-                  type="range"
-                  min={0}
-                  max={85}
-                  defaultValue={0}
-                  onChange={(e) => setManualAngle(Number(e.target.value))}
-                  className="accent-[#059669] w-28"
-                />
-              </label>
-              {manualAngle !== null && (
-                <button
-                  type="button"
-                  onClick={() => setManualAngle(null)}
-                  className="tabular-mono text-[10px] underline text-[#059669]"
-                >
-                  Sync Scroll
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-start">
-            {/* Interactive # Transformable Geometry Vector Diagram */}
-            <div className="space-y-4">
+          <div className="grid gap-5 lg:grid-cols-[1.22fr_0.98fr] lg:items-start">
+            {/* Interactive # Transformable Vector SVG + Flow Strip */}
+            <div className="space-y-3">
               <svg
-                viewBox="0 0 540 270"
+                viewBox="0 0 540 250"
                 className="w-full max-w-2xl rounded-2xl border border-[#141517]/12 bg-white/30"
                 aria-label="Interactive transformable metadata key visualization"
               >
-                {/* CPlane Origin */}
-                <line x1="250" y1="20" x2="250" y2="250" stroke="rgba(20,21,23,0.08)" strokeWidth="1" />
+                <line x1="250" y1="20" x2="250" y2="236" stroke="rgba(20,21,23,0.08)" strokeWidth="1" />
                 <line x1="30" y1="175" x2="510" y2="175" stroke="rgba(20,21,23,0.08)" strokeWidth="1" />
 
-                {/* Ghost original slab */}
                 <rect
                   x="170"
                   y="165"
@@ -142,7 +143,6 @@ export function Chapter1MetaDiagram() {
                   strokeWidth="1"
                 />
 
-                {/* Rotated architectural louver slab + Axis.Normal# */}
                 <g ref={louverGroupRef} transform="rotate(0 250 175)">
                   <rect
                     x="170"
@@ -154,7 +154,6 @@ export function Chapter1MetaDiagram() {
                     stroke="#141517"
                     strokeWidth="1.6"
                   />
-                  {/* Axis.Normal# Vector arrow rotates WITH geometry */}
                   <line
                     x1="250"
                     y1="165"
@@ -185,76 +184,59 @@ export function Chapter1MetaDiagram() {
                   </text>
                 </g>
 
-                {/* Non-transformable key stays fixed */}
                 <g>
-                  <circle cx="84" cy="218" r="4" fill="#52555C" />
-                  <line x1="84" y1="218" x2="84" y2="178" stroke="#52555C" strokeWidth="1.4" strokeDasharray="3 3" />
-                  <text x="94" y="212" fontSize="10" fontFamily="var(--font-mono)" fill="#52555C">
-                    Ref.Origin (no # → stays static)
+                  <circle cx="84" cy="212" r="4" fill="#D97706" />
+                  <line x1="84" y1="212" x2="84" y2="178" stroke="#D97706" strokeWidth="1.4" strokeDasharray="3 3" />
+                  <text x="94" y="208" fontSize="10" fontFamily="var(--font-mono)" fill="#B45309">
+                    Ref.Origin (static)
                   </text>
                 </g>
 
-                {/* Live coordinate readout */}
                 <text ref={coordReadoutRef} x="18" y="26" fontSize="10.5" fontFamily="var(--font-mono)" fill="#141517">
-                  Transform(Rotate 0°) → Axis.Normal# = (0.00, 1.00, 0.00)
+                  Rotate(0°) → Axis.Normal# = (0.00, 1.00, 0.00)
                 </text>
               </svg>
 
-              {/* Core Metadata Math Rule Pipeline */}
-              <div className="border-t border-[#141517]/12 pt-4 space-y-2">
-                <div className="tabular-mono text-[10px] uppercase tracking-[0.12em] text-[#D97706]">
-                  Core Rule · Never Run Math Directly On Metadata
-                </div>
-                <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                  <span className="rounded-lg border border-[#141517]/15 bg-white/55 px-2.5 py-1">
-                    🍐 Pear
-                  </span>
-                  <span className="text-[#8A8D96]">→</span>
-                  <span className="rounded-lg border border-[#059669]/35 bg-[#059669]/12 px-2.5 py-1 text-[#047857]">
-                    Extract / Harvest Meta Data
-                  </span>
-                  <span className="text-[#8A8D96]">→</span>
-                  <span className="rounded-lg border border-[#141517]/15 bg-white/65 px-2.5 py-1">
-                    Compute Normal Math
-                  </span>
-                  <span className="text-[#8A8D96]">→</span>
-                  <span className="rounded-lg border border-[#059669]/35 bg-[#059669]/12 px-2.5 py-1 text-[#047857]">
-                    Assign Meta Data
-                  </span>
-                </div>
+              {/* Visual Pipeline Chip Flow */}
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                <span className="rounded-lg border border-[#141517]/15 bg-white/60 px-2.5 py-1">
+                  🍐 Pear
+                </span>
+                <span className="text-[#8A8D96]">→</span>
+                <span className="rounded-lg border border-[#059669]/35 bg-[#059669]/12 px-2.5 py-1 text-[#047857]">
+                  Extract
+                </span>
+                <span className="text-[#8A8D96]">→</span>
+                <span className="rounded-lg border border-[#141517]/15 bg-white/60 px-2.5 py-1">
+                  Math
+                </span>
+                <span className="text-[#8A8D96]">→</span>
+                <span className="rounded-lg border border-[#059669]/35 bg-[#059669]/12 px-2.5 py-1 text-[#047857]">
+                  Assign
+                </span>
               </div>
             </div>
 
-            {/* Right: Naming Rules + Strong vs Weak Modifier */}
-            <div className="space-y-6 border-l border-[#141517]/15 pl-6">
-              <div className="space-y-2">
-                <div className="tabular-mono text-[11px] uppercase tracking-[0.12em] text-[#52555C]">
-                  Key Rules (`Word.Casing`)
-                </div>
-                <ul className="space-y-1.5 text-xs text-[#52555C]">
-                  <li>
-                    <span className="font-mono text-[#059669]">✓</span> Dot-separated up to 3 parts:{" "}
-                    <code className="font-mono text-[#141517]">Building.Element.Material</code>
-                  </li>
-                  <li>
-                    <span className="font-mono text-[#059669]">✓</span> Trailing{" "}
-                    <code className="font-mono text-[#059669]">#</code> marks geometric vectors/planes
-                    as transformable
-                  </li>
-                  <li>
-                    <span className="font-mono text-[#D97706]">✕</span> No wildcards (
-                    <code className="font-mono">*</code>, <code className="font-mono">?</code>),
-                    line breaks, or mid-key <code className="font-mono">#</code>
-                  </li>
-                </ul>
+            {/* Right: Key Syntax Badges + Strong/Weak Override Table */}
+            <div className="space-y-4 border-l border-[#141517]/15 pl-5">
+              <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px]">
+                <span className="rounded-full border border-[#059669]/30 bg-[#059669]/10 px-2.5 py-0.5 text-[#047857]">
+                  ✓ Word.Casing
+                </span>
+                <span className="rounded-full border border-[#059669]/30 bg-[#059669]/10 px-2.5 py-0.5 text-[#047857]">
+                  ✓ Trailing #
+                </span>
+                <span className="rounded-full border border-[#D97706]/30 bg-[#D97706]/10 px-2.5 py-0.5 text-[#B45309]">
+                  ✕ * ? mid-#
+                </span>
               </div>
 
-              <div className="border-t border-[#141517]/12 pt-5 space-y-3">
+              <div className="border-t border-[#141517]/12 pt-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="tabular-mono text-[11px] uppercase tracking-[0.12em] text-[#059669]">
-                    Meta Data Modifier: Strong vs. Weak
+                  <span className="tabular-mono text-[10.5px] uppercase tracking-[0.12em] text-[#059669]">
+                    Meta Override
                   </span>
-                  <div className="inline-flex rounded-full border border-[#141517]/15 bg-white/40 p-0.5 font-mono text-[11px]">
+                  <div className="inline-flex rounded-full border border-[#141517]/15 bg-white/40 p-0.5 font-mono text-[10.5px]">
                     <button
                       type="button"
                       onClick={() => setOverrideMode("strong")}
@@ -280,30 +262,86 @@ export function Chapter1MetaDiagram() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#141517]/12 bg-white/35 divide-y divide-[#141517]/10 font-mono text-xs overflow-hidden">
+                {/* Interactive Strong vs. Weak Meta Modifier Mini-Diagram */}
+                <svg
+                  viewBox="0 0 320 74"
+                  className="w-full rounded-xl border border-[#141517]/12 bg-white/45"
+                  aria-label="Strong vs Weak Meta Data modifier behavior on existing and missing Pear keys"
+                >
+                  {/* Incoming Pear */}
+                  <rect x="8" y="8" width="96" height="58" rx="8" fill="rgba(244,243,238,0.9)" stroke="rgba(20,21,23,0.18)" />
+                  <text x="16" y="21" fontSize="8" fontFamily="var(--font-mono)" fill="#52555C">
+                    IN PEAR
+                  </text>
+                  <text x="16" y="38" fontSize="8.5" fontFamily="var(--font-mono)" fill="#141517">
+                    Mat: Alum
+                  </text>
+                  <text x="16" y="54" fontSize="8.5" fontFamily="var(--font-mono)" fill="#8A8D96">
+                    Hide: ∅
+                  </text>
+
+                  {/* Modifier Box */}
+                  <path d="M 107 37 L 122 37" stroke="#141517" strokeWidth="1.4" />
+                  <rect x="124" y="13" width="76" height="48" rx="8" fill={overrideMode === "strong" ? "rgba(5,150,105,0.12)" : "rgba(20,21,23,0.06)"} stroke={overrideMode === "strong" ? "#059669" : "#141517"} strokeWidth="1.2" />
+                  <text x="162" y="27" textAnchor="middle" fontSize="8" fontFamily="var(--font-mono)" fontWeight="700" fill={overrideMode === "strong" ? "#047857" : "#141517"}>
+                    {overrideMode === "strong" ? "STRONG" : "WEAK"}
+                  </text>
+                  <text x="162" y="42" textAnchor="middle" fontSize="8" fontFamily="var(--font-mono)" fill="#141517">
+                    Mat: Oak
+                  </text>
+                  <text x="162" y="54" textAnchor="middle" fontSize="8" fontFamily="var(--font-mono)" fill="#047857">
+                    Hide: false
+                  </text>
+
+                  {/* Output Pear */}
+                  <path d="M 203 37 L 218 37" stroke="#059669" strokeWidth="1.4" />
+                  <rect x="220" y="8" width="92" height="58" rx="8" fill="rgba(5,150,105,0.1)" stroke="#059669" strokeWidth="1.3" />
+                  <text x="228" y="21" fontSize="8" fontFamily="var(--font-mono)" fill="#047857">
+                    OUT PEAR
+                  </text>
+                  {overrideMode === "strong" ? (
+                    <>
+                      <text x="228" y="38" fontSize="8.5" fontFamily="var(--font-mono)" fontWeight="700" fill="#047857">
+                        Mat: Oak
+                      </text>
+                      <line x1="40" y1="35" x2="66" y2="35" stroke="#D97706" strokeWidth="1.5" />
+                    </>
+                  ) : (
+                    <>
+                      <text x="228" y="38" fontSize="8.5" fontFamily="var(--font-mono)" fontWeight="600" fill="#141517">
+                        Mat: Alum
+                      </text>
+                      <rect x="284" y="28" width="22" height="12" rx="4" fill="#141517" />
+                      <text x="295" y="37" textAnchor="middle" fontSize="7" fontFamily="var(--font-mono)" fill="#F4F3EE">
+                        KEPT
+                      </text>
+                    </>
+                  )}
+                  <text x="228" y="54" fontSize="8.5" fontFamily="var(--font-mono)" fontWeight="700" fill="#047857">
+                    Hide: false
+                  </text>
+                </svg>
+
+                <div className="rounded-xl border border-[#141517]/12 bg-white/40 divide-y divide-[#141517]/10 font-mono text-xs overflow-hidden">
                   <div className="flex justify-between px-3 py-2">
-                    <span className="text-[#52555C]">Existing Physics.Material</span>
+                    <span className="text-[#52555C]">Existing</span>
                     <span className="text-[#141517]">{existingMat}</span>
                   </div>
                   <div className="flex justify-between px-3 py-2">
-                    <span className="text-[#52555C]">Modifier Physics.Material</span>
+                    <span className="text-[#52555C]">Incoming</span>
                     <span className="text-[#059669]">{incomingMat}</span>
                   </div>
-                  <div className="flex justify-between bg-white/50 px-3 py-2 font-semibold">
-                    <span className="text-[#141517]">Resolved Output</span>
+                  <div className="flex justify-between bg-white/60 px-3 py-2 font-semibold">
+                    <span className="text-[#141517]">Output</span>
                     <span className="text-[#059669]">{resolvedMat}</span>
-                  </div>
-                  <div className="flex justify-between bg-white/25 px-3 py-2">
-                    <span className="text-[#52555C]">Missing Display.Hide</span>
-                    <span className="text-[#059669]">false (filled in both)</span>
                   </div>
                 </div>
 
-                <p className="text-xs leading-relaxed text-[#52555C]">
+                <div className="inline-flex w-full items-center justify-center rounded-full border border-[#141517]/10 bg-white/55 px-3 py-1 font-mono text-[10.5px] font-medium text-[#52555C]">
                   {overrideMode === "strong"
-                    ? "Strong overwrites every Pear passing through the pin, even if the key already exists."
-                    : "Weak preserves existing Pear metadata and only fills gaps where the key is missing."}
-                </p>
+                    ? "Overwrites existing keys"
+                    : "Fills missing keys only"}
+                </div>
               </div>
             </div>
           </div>

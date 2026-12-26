@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { GitFork, Layers, Package } from "lucide-react";
 import { plateauEase, useJourneyScroll } from "./JourneyScrollContext";
 import { updatePointerSheen } from "@/lib/gh2-search-client";
+import { ConceptHeader } from "./ConceptVisualPrimitives";
 
 interface PearItem {
   index: number;
@@ -22,19 +24,19 @@ const PEAR_ITEMS: PearItem[] = [
 
 const GH1_ROWS = [
   {
-    label: "Geometry {0;1}",
+    label: "Geo {0;1}",
     y: 44,
     vals: ["Slab_00", "Slab_01", "Slab_02", "Slab_03"],
     culledVals: ["Slab_00", "—", "Slab_02", "Slab_03"],
   },
   {
-    label: "Material {0;1}",
+    label: "Mat {0;1}",
     y: 112,
     vals: ["Limestone", "Timber", "Alum_1100", "Glass"],
     culledVals: ["Limestone", "Timber", "Alum_1100", "Glass"],
   },
   {
-    label: "Floor {0;1}",
+    label: "Flr {0;1}",
     y: 180,
     vals: ["Flr 1", "Flr 2", "Flr 3", "Flr 4"],
     culledVals: ["Flr 1", "Flr 2", "Flr 3", "Flr 4"],
@@ -42,7 +44,7 @@ const GH1_ROWS = [
 ];
 
 export function Chapter1PearsDiagram() {
-  const { registerBeat, subscribeScroll } = useJourneyScroll();
+  const { registerBeat, subscribeScroll, openAskHopper } = useJourneyScroll();
 
   const [selectedIndex, setSelectedIndex] = useState(2);
   const [simulateCull, setSimulateCull] = useState(false);
@@ -116,57 +118,52 @@ export function Chapter1PearsDiagram() {
       aria-labelledby="beat-pears-heading"
       className="relative h-[180vh]"
     >
-      <div className="sticky top-0 flex min-h-screen flex-col justify-center px-6 py-20 md:px-12 bg-transparent">
+      <div className="sticky top-0 flex min-h-screen flex-col justify-center px-6 py-16 md:px-12 bg-transparent">
         <div
           onPointerMove={updatePointerSheen}
-          className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-6xl p-5 md:p-7 space-y-6"
+          className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-5xl p-4 md:p-6 space-y-4"
         >
-          {/* Editorial Heading */}
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141517]/12 pb-5">
-            <div className="space-y-2 max-w-2xl">
-              <div className="tabular-mono text-[11px] uppercase tracking-[0.14em] text-[#059669]">
-                CHAPTER 01.1 · THE ATOMIC SHIFT
+          <ConceptHeader
+            size="lg"
+            icon={<Package className="h-3.5 w-3.5" />}
+            tag="01.1 · Atomic Data"
+            title="Pears, Twigs & Sites"
+            titleId="beat-pears-heading"
+            subtitle="Geometry and metadata travel inside one atomic Pear—never desyncing on cull."
+            equation={{
+              gh1: "3 Parallel Trees",
+              gh2: "1 Pear Twig",
+              gh1Icon: <GitFork className="h-3 w-3" />,
+              gh2Icon: <Layers className="h-3 w-3" />,
+            }}
+            askQuestion="Explain Pears, Twigs, and Sites in GH2 and how they replace GH1 parallel trees and UserDictionary hacks."
+            onAsk={openAskHopper}
+            rightSlot={
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSimulateCull((v) => !v)}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                    simulateCull
+                      ? "border-[#D97706] bg-[#D97706] text-white"
+                      : "border-[#141517]/18 bg-white/55 text-[#141517] hover:border-[#D97706] hover:text-[#D97706]"
+                  }`}
+                >
+                  {simulateCull ? "Cull [1] Active" : "Simulate Cull [1]"}
+                </button>
+                <span ref={foldLabelRef} className="tabular-mono text-[10.5px] text-[#52555C]">
+                  Fold 0%
+                </span>
               </div>
-              <h2
-                id="beat-pears-heading"
-                className="text-3xl md:text-5xl font-semibold tracking-[-0.035em] text-[#141517]"
-              >
-                Pears, Twigs &amp; Sites
-              </h2>
-              <p className="text-sm md:text-base leading-relaxed text-[#52555C]">
-                GH1 forced parallel trees and{" "}
-                <code className="tabular-mono text-xs text-[#D97706]">Curve.UserDictionary</code>{" "}
-                hacks just to keep attributes attached to geometry. GH2 wraps every item inside an
-                atomic <strong className="text-[#141517]">Pear</strong> (`Value + Meta Data + Null
-                Flag`), stored in <strong className="text-[#141517]">Twigs</strong> addressed by{" "}
-                <code className="tabular-mono text-xs text-[#059669]">Site &#123;path&#125;[index]</code>.
-              </p>
-            </div>
+            }
+          />
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSimulateCull((v) => !v)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  simulateCull
-                    ? "border-[#D97706] bg-[#D97706] text-white"
-                    : "border-[#141517]/18 bg-white/45 text-[#141517] hover:border-[#D97706] hover:text-[#D97706]"
-                }`}
-              >
-                {simulateCull ? "Cull [1] Active — Compare!" : "Simulate Cull [1]"}
-              </button>
-              <span ref={foldLabelRef} className="tabular-mono text-[11px] text-[#52555C]">
-                Fold 0%
-              </span>
-            </div>
-          </div>
-
-          {/* Scrubbed Vector Morph + Live Inspector */}
-          <div className="grid gap-8 lg:grid-cols-[1.45fr_0.85fr] lg:items-center">
+          {/* Scrubbed Architectural Vector Morph + Live Inspector */}
+          <div className="grid gap-5 lg:grid-cols-[1.45fr_0.85fr] lg:items-center">
             <div className="relative overflow-x-auto">
               <svg
-                viewBox="0 0 760 320"
-                className="w-full min-w-[540px] max-w-3xl select-none"
+                viewBox="0 0 760 306"
+                className="w-full min-w-[520px] max-w-3xl select-none"
                 aria-label="Diagram morphing parallel GH1 trees into atomic GH2 Pears"
               >
                 {/* Left: GH1 Parallel Trees */}
@@ -174,12 +171,12 @@ export function Chapter1PearsDiagram() {
                   <text
                     x="18"
                     y="22"
-                    fontSize="11"
+                    fontSize="10.5"
                     fontFamily="var(--font-mono)"
                     fill="#D97706"
                     fontWeight="600"
                   >
-                    GH1 PARALLEL TREES + USERDICTIONARY HACK
+                    GH1 · PARALLEL TREES
                   </text>
 
                   {GH1_ROWS.map((row, rIdx) => {
@@ -194,33 +191,33 @@ export function Chapter1PearsDiagram() {
                         <text
                           x="18"
                           y={row.y + 18}
-                          fontSize="10.5"
+                          fontSize="10"
                           fontFamily="var(--font-mono)"
                           fill="#52555C"
                         >
                           {row.label}
                         </text>
                         {vals.map((val, cIdx) => {
-                          const x = 132 + cIdx * 62;
+                          const x = 112 + cIdx * 66;
                           const desynced = simulateCull && rIdx > 0 && cIdx >= 1;
                           return (
                             <g key={`${row.label}-${cIdx}`}>
                               <rect
                                 x={x}
                                 y={row.y}
-                                width="56"
+                                width="60"
                                 height="28"
                                 rx="6"
                                 fill={
                                   desynced
                                     ? "rgba(217,119,6,0.16)"
-                                    : "rgba(244,243,238,0.72)"
+                                    : "rgba(244,243,238,0.75)"
                                 }
                                 stroke={desynced ? "#D97706" : "#8A8D96"}
                                 strokeWidth={desynced ? "1.4" : "1"}
                               />
                               <text
-                                x={x + 28}
+                                x={x + 30}
                                 y={row.y + 17.5}
                                 textAnchor="middle"
                                 fontSize="9"
@@ -239,9 +236,9 @@ export function Chapter1PearsDiagram() {
                   <g ref={userDictRef} opacity={1}>
                     <rect
                       x="18"
-                      y="238"
-                      width="354"
-                      height="30"
+                      y="232"
+                      width="352"
+                      height="28"
                       rx="8"
                       fill="none"
                       stroke="#D97706"
@@ -249,14 +246,14 @@ export function Chapter1PearsDiagram() {
                       strokeWidth="1.2"
                     />
                     <text
-                      x="195"
-                      y="257"
+                      x="194"
+                      y="250"
                       textAnchor="middle"
-                      fontSize="10"
+                      fontSize="9.5"
                       fontFamily="var(--font-mono)"
                       fill="#B45309"
                     >
-                      C# Curve.UserDictionary carrier (Point3d strips it!)
+                      UserDict Hack (stripped on Point3d)
                     </text>
                   </g>
                 </g>
@@ -264,14 +261,14 @@ export function Chapter1PearsDiagram() {
                 {/* Convergence Arrows */}
                 <g ref={arrowsRef} opacity={0.35}>
                   <path
-                    d="M 412 104 L 446 154 M 412 154 L 446 154 M 412 204 L 446 154"
+                    d="M 412 104 L 446 150 M 412 150 L 446 150 M 412 196 L 446 150"
                     fill="none"
                     stroke="#059669"
                     strokeWidth="1.8"
                     strokeLinecap="round"
                   />
                   <path
-                    d="M 440 148 L 448 154 L 440 160"
+                    d="M 440 144 L 448 150 L 440 156"
                     fill="none"
                     stroke="#059669"
                     strokeWidth="1.8"
@@ -285,19 +282,19 @@ export function Chapter1PearsDiagram() {
                   <text
                     x="466"
                     y="22"
-                    fontSize="11"
+                    fontSize="10.5"
                     fontFamily="var(--font-mono)"
                     fill="#059669"
                     fontWeight="600"
                   >
-                    GH2 TWIG &#123;0;1&#125; · ATOMIC PEARS
+                    GH2 · TWIG &#123;0;1&#125; PEARS
                   </text>
 
                   <rect
                     x="462"
-                    y="40"
+                    y="38"
                     width="284"
-                    height="244"
+                    height="242"
                     rx="16"
                     fill="none"
                     stroke="#059669"
@@ -306,7 +303,7 @@ export function Chapter1PearsDiagram() {
                   />
 
                   {PEAR_ITEMS.map((item) => {
-                    const y = 56 + item.index * 56;
+                    const y = 52 + item.index * 56;
                     const isCulled = simulateCull && item.index === 1;
                     const isSelected = selectedIndex === item.index;
                     return (
@@ -338,7 +335,6 @@ export function Chapter1PearsDiagram() {
                           strokeDasharray={isCulled ? "4 3" : undefined}
                           strokeWidth={isSelected ? "1.8" : "1.1"}
                         />
-                        {/* Mini Pear icon */}
                         <path
                           d={`M 498 ${y + 11} C 501 ${y + 11}, 503 ${y + 15}, 504 ${y + 19} C 505 ${y + 24}, 502.5 ${y + 32}, 498 ${y + 32} C 493.5 ${y + 32}, 491 ${y + 24}, 492 ${y + 19} C 493 ${y + 15}, 495 ${y + 11}, 498 ${y + 11} Z`}
                           fill={isCulled ? "#8A8D96" : "#059669"}
@@ -364,8 +360,8 @@ export function Chapter1PearsDiagram() {
                           fill="#52555C"
                         >
                           {isCulled
-                            ? "Null Flag = true (sibling indices intact)"
-                            : `Site {0;1}[${item.index}] · Flr ${item.floor} · ${item.material}`}
+                            ? "Null Flag = true (siblings safe)"
+                            : `{0;1}[${item.index}] · Flr ${item.floor} · ${item.material}`}
                         </text>
                       </g>
                     );
@@ -375,59 +371,56 @@ export function Chapter1PearsDiagram() {
             </div>
 
             {/* Pear Inspector */}
-            <div className="border-l border-[#141517]/15 pl-6 space-y-4">
+            <div className="border-l border-[#141517]/15 pl-5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="tabular-mono text-[11px] uppercase tracking-[0.12em] text-[#059669]">
-                  Inspecting Pear · Click Any Row
+                <span className="tabular-mono text-[10.5px] uppercase tracking-[0.12em] text-[#059669]">
+                  Pear Inspector
                 </span>
-                <span className="tabular-mono text-xs text-[#141517]">
+                <span className="tabular-mono text-xs font-semibold text-[#141517]">
                   &#123;0;1&#125;[{activePear.index}]
                 </span>
               </div>
 
               <div className="divide-y divide-[#141517]/10 border-y border-[#141517]/12 font-mono text-xs">
-                <div className="flex justify-between py-2.5">
-                  <span className="text-[#52555C]">Primary Value</span>
+                <div className="flex justify-between py-2">
+                  <span className="text-[#52555C]">Value</span>
                   <span className="font-semibold text-[#141517]">
                     {simulateCull && activePear.index === 1 ? "null (Brep)" : `Brep (${activePear.geo})`}
                   </span>
                 </div>
-                <div className="flex justify-between py-2.5">
-                  <span className="text-[#52555C]">Site Address</span>
+                <div className="flex justify-between py-2">
+                  <span className="text-[#52555C]">Site</span>
                   <span className="tabular-mono text-[#059669]">
                     &#123;0;1&#125;[{activePear.index}]
                   </span>
                 </div>
-                <div className="flex justify-between py-2.5">
+                <div className="flex justify-between py-2">
                   <span className="text-[#52555C]">Null Flag</span>
                   <span className="tabular-mono text-[#141517]">
                     {simulateCull && activePear.index === 1 ? "true" : "false"}
                   </span>
                 </div>
-                <div className="flex justify-between py-2.5">
-                  <span className="text-[#52555C]">Building.Floor</span>
+                <div className="flex justify-between py-2">
+                  <span className="text-[#52555C]">Floor</span>
                   <span className="tabular-mono text-[#141517]">{activePear.floor}</span>
                 </div>
-                <div className="flex justify-between py-2.5">
-                  <span className="text-[#52555C]">Element.Material</span>
+                <div className="flex justify-between py-2">
+                  <span className="text-[#52555C]">Material</span>
                   <span className="text-[#141517]">{activePear.material}</span>
                 </div>
               </div>
 
-              {simulateCull ? (
-                <p className="text-xs leading-relaxed text-[#B45309]">
-                  Notice: GH1&apos;s parallel Material and Floor trees shifted off-index when{" "}
-                  <code className="font-mono">[1]</code> was culled. GH2 Pears carry their own
-                  metadata inside each item, so <code className="font-mono">[2]</code> and{" "}
-                  <code className="font-mono">[3]</code> stay 100% locked to their floor &amp;
-                  material.
-                </p>
-              ) : (
-                <p className="text-xs leading-relaxed text-[#52555C]">
-                  Click <strong>Simulate Cull [1]</strong> above to verify why parallel lists fail
-                  and why GH2 replaces them with Pears.
-                </p>
-              )}
+              <div
+                className={`inline-flex w-full items-center justify-center rounded-full border px-3 py-1 font-mono text-[10.5px] font-semibold ${
+                  simulateCull
+                    ? "border-[#D97706]/35 bg-[#D97706]/12 text-[#B45309]"
+                    : "border-[#141517]/12 bg-white/55 text-[#52555C]"
+                }`}
+              >
+                {simulateCull
+                  ? "⚠ GH1 Index Shift · ✓ GH2 Meta Locked"
+                  : "Click Pear or Simulate Cull [1]"}
+              </div>
             </div>
           </div>
         </div>

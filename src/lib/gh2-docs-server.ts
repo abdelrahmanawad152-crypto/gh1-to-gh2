@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { enrichTopicRecord, type TopicAtlasItem } from "./gh2-topic-atlas";
 
 export type DocCategory = "topic" | "spec" | "term";
 
@@ -192,4 +193,18 @@ export function getRosettaWithDocLinks(): EnrichedRosettaRecord[] {
   });
 
   return cachedRosetta;
+}
+
+export function getAllTopicAtlasItems(): TopicAtlasItem[] {
+  ensureLoaded();
+  return cachedDataset!.docs
+    .filter((d) => d.category === "topic")
+    .map((d) =>
+      enrichTopicRecord({
+        slug: d.slug,
+        title: d.title,
+        summary: d.summary,
+        url: d.url,
+      })
+    );
 }

@@ -7,6 +7,7 @@ import {
   DEFAULT_PAVILION_PARAMS,
   DISPLAY_RULE_PRESETS,
 } from "@/lib/display-rules";
+import type { TopicAtlasItem } from "@/lib/gh2-topic-atlas";
 import { RhinoDaylightViewport } from "@/components/viewport/RhinoDaylightViewport";
 import {
   JourneyScrollProvider,
@@ -166,7 +167,13 @@ function Chapter5SandboxSection({ stats }: { stats: JourneyDocStats }) {
   );
 }
 
-export function JourneyClient({ stats }: { stats: JourneyDocStats }) {
+export function JourneyClient({
+  stats,
+  topics,
+}: {
+  stats: JourneyDocStats;
+  topics: TopicAtlasItem[];
+}) {
   return (
     <JourneyScrollProvider>
       <PersistentJourneyViewport />
@@ -177,7 +184,7 @@ export function JourneyClient({ stats }: { stats: JourneyDocStats }) {
         <Chapter1ModifiersDiagram />
         <Chapter1WirelessLoopsDiagram />
         <Chapter2OpticsSection />
-        <Chapter3InterfaceSection />
+        <Chapter3InterfaceSection topics={topics} />
         <Chapter4BridgeSection />
         <Chapter5SandboxSection stats={stats} />
       </main>

@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "../styles/daylight-glass.css";
+
+@theme inline {
+  --color-background: var(--bg-alabaster);
+  --color-foreground: var(--ink-primary);
+  --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}

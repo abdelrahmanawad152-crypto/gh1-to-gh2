@@ -1,0 +1,290 @@
+:root,
+html[data-glass-density="clear"] {
+  --bg-alabaster: #f4f3ee;
+  --bg-stone: #eae8e1;
+  --ink-primary: #141517;
+  --ink-secondary: #52555c;
+  --ink-muted: #8a8d96;
+  --gh2-emerald: #059669;
+  --gh2-emerald-soft: #10b981;
+  --gh1-amber: #d97706;
+  --wire-ink: #2c3038;
+
+  /* Strict Concentric Geometry: R_inner = R_outer - Padding */
+  --radius-drawer-outer: 28px;
+  --pad-drawer: 8px;
+  --radius-drawer-inner: calc(var(--radius-drawer-outer) - var(--pad-drawer));
+
+  --radius-perch-outer: 24px;
+  --pad-perch: 6px;
+  --radius-perch-inner: calc(var(--radius-perch-outer) - var(--pad-perch));
+
+  --radius-node-outer: 16px;
+  --pad-node: 4px;
+  --radius-node-inner: calc(var(--radius-node-outer) - var(--pad-node));
+
+  /* Plane 2 Liquid Glass — Clear Density (Default, WCAG AA tuned) */
+  --lg-bg: rgba(244, 243, 238, 0.52);
+  --lg-bg-elevated: rgba(244, 243, 238, 0.68);
+  --lg-blur: 24px;
+  --lg-sat: 185%;
+  --lg-rim: rgba(255, 255, 255, 0.88);
+  --lg-border: rgba(20, 21, 23, 0.11);
+  --lg-shadow: 0 18px 42px -18px rgba(20, 21, 23, 0.16), 0 3px 10px -2px rgba(20, 21, 23, 0.06);
+  --lg-inner-shadow: inset 1.5px 1.5px 0 var(--lg-rim), inset -1px -1px 0 rgba(20, 21, 23, 0.06);
+}
+
+html[data-glass-density="tinted"] {
+  --lg-bg: rgba(244, 243, 238, 0.78);
+  --lg-bg-elevated: rgba(248, 247, 243, 0.88);
+  --lg-blur: 24px;
+  --lg-sat: 185%;
+  --lg-rim: rgba(255, 255, 255, 0.94);
+  --lg-border: rgba(20, 21, 23, 0.16);
+  --lg-shadow: 0 18px 44px -16px rgba(20, 21, 23, 0.2), 0 4px 10px -2px rgba(20, 21, 23, 0.08);
+  --lg-inner-shadow: inset 1.5px 1.5px 0 var(--lg-rim), inset -1px -1px 0 rgba(20, 21, 23, 0.08);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-alabaster);
+    color: var(--ink-primary);
+    overflow-x: clip;
+    scroll-behavior: auto !important;
+  }
+
+  html.lenis,
+  html.lenis body {
+    height: auto;
+    scroll-behavior: auto !important;
+  }
+
+  body {
+    background-color: var(--bg-alabaster);
+    color: var(--ink-primary);
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
+  }
+}
+
+/* Plane 1 — Solid Architectural Daylight Drafting Surfaces */
+.drafting-plane {
+  background-color: var(--bg-alabaster);
+  background-image:
+    linear-gradient(to right, rgba(20, 21, 23, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 21, 23, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.drafting-plane-dense {
+  background-color: var(--bg-alabaster);
+  background-image:
+    linear-gradient(to right, rgba(20, 21, 23, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 21, 23, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(20, 21, 23, 0.024) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 21, 23, 0.024) 1px, transparent 1px);
+  background-size: 128px 128px, 128px 128px, 16px 16px, 16px 16px;
+}
+
+/* Plane 2 — Apple Two-Plane Liquid Glass Controls ONLY */
+.liquid-glass,
+.liquid-glass-pill,
+.liquid-glass-drawer,
+.liquid-glass-perch,
+.liquid-glass-panel {
+  position: relative;
+  background: var(--lg-bg);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-inner-shadow), var(--lg-shadow);
+  transition:
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liquid-glass-panel {
+  border-radius: 26px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.32) 0%,
+      rgba(255, 255, 255, 0.04) 40%,
+      rgba(244, 243, 238, 0) 100%
+    ),
+    var(--lg-bg);
+}
+
+.liquid-glass-pill {
+  border-radius: 9999px;
+}
+
+.liquid-glass-drawer {
+  border-radius: var(--radius-drawer-outer);
+  padding: var(--pad-drawer);
+}
+
+.liquid-glass-drawer-inner {
+  border-radius: var(--radius-drawer-inner);
+}
+
+.liquid-glass-perch {
+  border-radius: var(--radius-perch-outer);
+  padding: var(--pad-perch);
+}
+
+.liquid-glass-perch-inner {
+  border-radius: var(--radius-perch-inner);
+}
+
+.liquid-glass-node {
+  border-radius: var(--radius-node-outer);
+  padding: var(--pad-node);
+}
+
+.liquid-glass-node-inner {
+  border-radius: var(--radius-node-inner);
+}
+
+/* Decorative SVG optical refraction ring kept strictly on border pseudo-layer so inner text stays sharp */
+.liquid-glass-refract-ring {
+  position: relative;
+}
+
+.liquid-glass-refract-ring::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.25px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.18) 45%,
+    rgba(5, 150, 105, 0.16) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: url(#liquid-glass-refract);
+  pointer-events: none;
+}
+
+/* Pointer-tracking specular sheen */
+.liquid-glass-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-glass-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--sheen-opacity, 0);
+  background: radial-gradient(
+    180px circle at var(--sheen-x, 50%) var(--sheen-y, 50%),
+    rgba(255, 255, 255, 0.36),
+    rgba(255, 255, 255, 0.08) 45%,
+    transparent 70%
+  );
+  transition: opacity 200ms ease;
+}
+
+.liquid-glass-sheen:hover::after {
+  --sheen-opacity: 1;
+}
+
+.tabular-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes wing-shimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateY(-0.8px) rotate(-1.6deg);
+  }
+}
+
+@keyframes pear-pulse {
+  0%,
+  100% {
+    opacity: 0.84;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes shout-ripple {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes wireless-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-wing-shimmer {
+  animation: wing-shimmer 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+.animate-pear-pulse {
+  animation: pear-pulse 2.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-shout-ripple {
+  animation: shout-ripple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-wireless-flow {
+  animation: wireless-flow 1.3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wing-shimmer,
+  .animate-pear-pulse,
+  .animate-shout-ripple,
+  .animate-wireless-flow {
+    animation: none !important;
+  }
+
+  .liquid-glass,
+  .liquid-glass-pill,
+  .liquid-glass-drawer,
+  .liquid-glass-perch,
+  .liquid-glass-panel {
+    transition: none !important;
+  }
+}

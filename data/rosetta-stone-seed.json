@@ -1,0 +1,322 @@
+[
+  {
+    "id": "rosetta-01",
+    "category": "Data Architecture",
+    "gh1": "Item / List / Data Tree",
+    "gh2": "Pear / Twig / Tree",
+    "equation": "Item + Meta + Null → 🍐 Pear",
+    "why": "Every individual item is wrapped in a Pear (value + optional metadata dictionary + null state). Lists/branches are now called Twigs, and exact positions are addressed as Sites {path, index}.",
+    "docCategory": "topic",
+    "docQuery": "Meta Data"
+  },
+  {
+    "id": "rosetta-02",
+    "category": "Data Architecture",
+    "gh1": "Parallel Synchronized Data Trees",
+    "gh2": "Assign Meta Data (Word.Casing)",
+    "equation": "Geo[] + Mat[] + Flr[] → Geo<Mat, Flr>",
+    "why": "Stop shuttling 3 parallel trees hoping they never desync after a Cull. Attach attributes directly onto each Pear using dot-separated Word.Casing keys like Building.Floor and Physics.Material.",
+    "docCategory": "topic",
+    "docQuery": "Meta Data"
+  },
+  {
+    "id": "rosetta-03",
+    "category": "Data Architecture",
+    "gh1": "C# UserDictionary Carrier Workaround",
+    "gh2": "Native Meta Data + Pick Pears",
+    "equation": "Curve.UserDictionary → Native Pear Meta",
+    "why": "In GH1, structs like Point3d stripped UserDictionary on the wire, forcing Curve-carrier hacks. GH2 natively carries metadata on every Pear (including points and numbers) and exposes it via Pick Pears in scripts.",
+    "docCategory": "topic",
+    "docQuery": "Meta Data"
+  },
+  {
+    "id": "rosetta-04",
+    "category": "Data Architecture",
+    "gh1": "Manually Transforming Attached Vectors/Planes",
+    "gh2": "Transformable Meta Data Keys (#)",
+    "equation": "Axis.Normal# + Move() → Auto-Transformed",
+    "why": "Appending # to a metadata key name marks its geometric value as transformable, so moving, rotating, or scaling the parent geometry automatically transforms the attached metadata.",
+    "docCategory": "topic",
+    "docQuery": "Meta Data"
+  },
+  {
+    "id": "rosetta-05",
+    "category": "Data Architecture",
+    "gh1": "Doing Math Directly on Attributes",
+    "gh2": "Extract / Harvest Meta Data → Compute → Re-Assign",
+    "equation": "Pear → Extract → Math → Assign",
+    "why": "GH2 intentionally has no components that perform math directly on metadata. Always promote metadata to primary data with Extract Meta Data or Harvest Meta Data, compute normally, and re-assign.",
+    "docCategory": "topic",
+    "docQuery": "Meta Data"
+  },
+  {
+    "id": "rosetta-06",
+    "category": "Data Architecture",
+    "gh1": "Dispatch / Sift Pattern by Parallel List",
+    "gh2": "Dispatch Meta Data",
+    "equation": "Parallel Cull → Dispatch Meta Data",
+    "why": "Filter geometry directly by its own attached Pear metadata without ever risking branch-index mismatch.",
+    "docCategory": "spec",
+    "docQuery": "Dispatch Meta Data"
+  },
+  {
+    "id": "rosetta-07",
+    "category": "Data Architecture",
+    "gh1": "Text Tag 3D + Parallel Attribute List",
+    "gh2": "Dot From Meta",
+    "equation": "Text Tag 3D → Dot From Meta",
+    "why": "Inspect any metadata key straight inside the Rhino 9 viewport as crisp annotation dots pulled directly off each Pear.",
+    "docCategory": "spec",
+    "docQuery": "Dot From Meta"
+  },
+  {
+    "id": "rosetta-08",
+    "category": "Pin Modifiers",
+    "gh1": "Clean Tree Component",
+    "gh2": "Inline Pin Modifier: Remove Nulls + Remove Empty",
+    "equation": "[Clean Tree] → ● Pin Pip",
+    "why": "Cleaning nulls and empty twigs happens inline on any parameter pin in a fixed internal order (Null removal always runs before Remove Empty twigs).",
+    "docCategory": "topic",
+    "docQuery": "Data Modifiers"
+  },
+  {
+    "id": "rosetta-09",
+    "category": "Pin Modifiers",
+    "gh1": "Reverse List / Sort List Utility Nodes",
+    "gh2": "Inline Pin Modifiers (13 Standard Modifiers)",
+    "equation": "Rev + Sort + Graft → ●●● On Pin",
+    "why": "13 built-in standard modifiers live directly on parameter pins and appear as tiny circular dots beside the parameter name. Hover the dots to inspect active operations.",
+    "docCategory": "topic",
+    "docQuery": "Data Modifiers"
+  },
+  {
+    "id": "rosetta-10",
+    "category": "Pin Modifiers",
+    "gh1": "Reparameterize Curve (0 to 1)",
+    "gh2": "Curve Pin Modifier: Normalise / Length / Natural",
+    "equation": "Reparameterize → Normalise | Length",
+    "why": "Type-specific modifiers let you normalize domains to 0–1, parameterize directly by arc length, or keep the natural NURBS domain right on the Curve pin.",
+    "docCategory": "topic",
+    "docQuery": "Data Modifiers"
+  },
+  {
+    "id": "rosetta-11",
+    "category": "Pin Modifiers",
+    "gh1": "Unit Vector Component",
+    "gh2": "Vector Pin Modifier: Unitise",
+    "equation": "[Unit Vector] → ● Unitise",
+    "why": "Vectors include a native inline Unitise modifier on the pin—no need to drop separate Unit Vector components across your graph.",
+    "docCategory": "topic",
+    "docQuery": "Data Modifiers"
+  },
+  {
+    "id": "rosetta-12",
+    "category": "Pin Modifiers",
+    "gh1": "Replace Nulls with False/True",
+    "gh2": "Boolean Pin Modifier: NullToFalse / NullToTrue",
+    "equation": "Null Bool → ● NullToFalse",
+    "why": "Boolean parameters expose dedicated null-coercion modifiers directly on the pin.",
+    "docCategory": "topic",
+    "docQuery": "Data Modifiers"
+  },
+  {
+    "id": "rosetta-13",
+    "category": "Pin Modifiers",
+    "gh1": "Set Default Metadata on Missing Items",
+    "gh2": "Meta Data Modifier (Strong vs. Weak Override)",
+    "equation": "Strong = Overwrite | Weak = Fill Gaps",
+    "why": "Every parameter supports a Meta Data Modifier: Strong always overwrites existing tags, while Weak only fills in missing keys without touching existing Pear tags.",
+    "docCategory": "topic",
+    "docQuery": "Data Modifiers"
+  },
+  {
+    "id": "rosetta-14",
+    "category": "Display & Baking",
+    "gh1": "Custom Preview + Create Material",
+    "gh2": "Viewport Display Stack + Display Rules",
+    "equation": "Custom Preview → Hide * / Show / Tint",
+    "why": "Replace preview spaghetti with short rule scripts (`Hide *`, `Show Floor >= 2`, `Tint Material -> Red`) evaluated against Pear metadata in Display → Display Rules → Rule Editor.",
+    "docCategory": "topic",
+    "docQuery": "Display Rule Syntax"
+  },
+  {
+    "id": "rosetta-15",
+    "category": "Display & Baking",
+    "gh1": "Gradient Component + Custom Preview",
+    "gh2": "Display Rule Gradient & Math Expressions",
+    "equation": "Gradient Node → Tint max(Density, 3*Elev)",
+    "why": "Display Rules bind Tint, Stroke, and Dashes directly to gradients and math expressions using Pear metadata keys as live variables.",
+    "docCategory": "topic",
+    "docQuery": "Display Rule Syntax"
+  },
+  {
+    "id": "rosetta-16",
+    "category": "Display & Baking",
+    "gh1": "EleFront / Human Bake Attributes",
+    "gh2": "Metadata-Driven Native Baking",
+    "equation": "EleFront Bake → Native Display.* Meta",
+    "why": "Styling metadata (`Display.Colour`, `Display.Stroke`, `Display.Dashes`, `Display.Hide`, `Display.Anchor`) drives both viewport preview and native Rhino 9 baking automatically.",
+    "docCategory": "topic",
+    "docQuery": "Viewport Display"
+  },
+  {
+    "id": "rosetta-17",
+    "category": "Display & Baking",
+    "gh1": "Global Red/Green Brep Preview",
+    "gh2": "Split Edge Styling (Naked / Interior / Trimmed / Non-Manifold)",
+    "equation": "Flat Preview → Semantic Edge Styles",
+    "why": "GH2 Application Display Settings distinguish naked, interior, trimmed, and non-manifold Brep edges natively so topological defects are visible immediately.",
+    "docCategory": "topic",
+    "docQuery": "Viewport Display"
+  },
+  {
+    "id": "rosetta-18",
+    "category": "Graph Flow",
+    "gh1": "Hidden Wires / Named Relays / Telepathy",
+    "gh2": "Split Wire → Shout & Listen",
+    "equation": "Hidden Wire → 📡 Shout ⇢ Listen",
+    "why": "Right-click any wire to split it into a wireless Shout (publisher) and Listen (subscriber) pair. Values broadcast globally by name within or across definitions—and even inside pin modifier expressions.",
+    "docCategory": "spec",
+    "docQuery": "Shout"
+  },
+  {
+    "id": "rosetta-19",
+    "category": "Graph Flow",
+    "gh1": "Anemone / Hoopsnake Looping Plugins",
+    "gh2": "Native Looping Clusters",
+    "equation": "Anemone → Native Cluster Loop Repeats",
+    "why": "Clusters natively feed outputs back into their own inputs using a Loop Repeats pin or convergence stop condition—no third-party recursion plugins required.",
+    "docCategory": "topic",
+    "docQuery": "Loop"
+  },
+  {
+    "id": "rosetta-20",
+    "category": "Graph Flow",
+    "gh1": "Kangaroo for Simple 2D Parametric Sketches",
+    "gh2": "Native 2D Constraint Systems",
+    "equation": "2D Sketch Solver → Constraint System",
+    "why": "Double-click a Constraint System component to sketch lines, circles, arcs, and centerless bends with CAD rules (Tangent, Perpendicular, Equal, Sweep, Distance, Angle). Named dimensions auto-become input pins.",
+    "docCategory": "topic",
+    "docQuery": "Constraint Systems"
+  },
+  {
+    "id": "rosetta-21",
+    "category": "Interface & UX",
+    "gh1": "All-in-One Panel (//)",
+    "gh2": "Split Input Widgets (Panel / Value / Text Input)",
+    "equation": "// Panel → Panel + Value + Text Input",
+    "why": "Display and data entry are cleanly separated so you stop accidentally feeding formatted display strings into geometry pins.",
+    "docCategory": "spec",
+    "docQuery": "Text Input"
+  },
+  {
+    "id": "rosetta-22",
+    "category": "Interface & UX",
+    "gh1": "Right-Click Context Menu Hunting",
+    "gh2": "Zoomable UI + Component Inspector Panels",
+    "equation": "Right-Click Menus → Zoom-In Widgets",
+    "why": "GH2 reveals extra widgets and precision toggles progressively as you zoom closer to a component, and groups deeper configuration inside structured inspector panels.",
+    "docCategory": "topic",
+    "docQuery": "Interface"
+  },
+  {
+    "id": "rosetta-23",
+    "category": "Interface & UX",
+    "gh1": "External Forum Search for Examples",
+    "gh2": "Built-In Interactive Docs (?) — Drag to Canvas",
+    "equation": "? Docs Diagram → Drag onto Canvas",
+    "why": "Press ? inside GH2 to access 120+ interactive example definitions and 535 glossary terms; drag any diagram labeled 'Interactive in Grasshopper 2' directly onto the canvas to spawn live nodes.",
+    "docCategory": "topic",
+    "docQuery": "Documentation"
+  },
+  {
+    "id": "rosetta-24",
+    "category": "Interface & UX",
+    "gh1": "Guessing Automatic Wire Casts",
+    "gh2": "Type Conversion Reference (Fair vs. Plausible)",
+    "equation": "Implicit Cast → Ranked Conversion Merit",
+    "why": "GH2 documents every automatic type conversion ranked by merit (Fair vs. Plausible), explaining exactly why a Curve→Plane or Brep→Box cast behaves as it does.",
+    "docCategory": "topic",
+    "docQuery": "Conversions"
+  },
+  {
+    "id": "rosetta-25",
+    "category": "Solver & Performance",
+    "gh1": "Single-Thread Rhino UI Freeze on Slider Drag",
+    "gh2": "Multi-Core Async Cancellable Solver",
+    "equation": "1-Thread Freeze → Multi-Core + Cancel",
+    "why": "GH2 solves asynchronously across all CPU cores while keeping the UI responsive, letting you cancel or redirect a heavy calculation mid-run if you nudge a slider by mistake.",
+    "docCategory": "topic",
+    "docQuery": "Solver"
+  },
+  {
+    "id": "rosetta-26",
+    "category": "Scripting (C# / Python)",
+    "gh1": "C# / Python RunScript Boilerplate Only",
+    "gh2": "Script-Mode (Top-to-Bottom) & SDK-Mode (Full Class)",
+    "equation": "RunScript Only → Script-Mode | SDK-Mode",
+    "why": "Write quick top-to-bottom statements in Script-Mode for fast prototyping, or switch to SDK-Mode when you need full class architecture, breakpoints, and custom threading.",
+    "docCategory": "topic",
+    "docQuery": "Script"
+  },
+  {
+    "id": "rosetta-27",
+    "category": "Scripting (C# / Python)",
+    "gh1": "Manual Parallel.For Threading in C#",
+    "gh2": "Selectable Script Threading (One / Many / UI)",
+    "equation": "Manual Threads → Mode: One | Many | UI",
+    "why": "Choose whether your C# or Python 3 script executes sequentially (One), across worker threads (Many), or safely on the Rhino UI thread (UI).",
+    "docCategory": "topic",
+    "docQuery": "Script"
+  },
+  {
+    "id": "rosetta-28",
+    "category": "Scripting (C# / Python)",
+    "gh1": "Passing Extra Metadata Inputs into C#",
+    "gh2": "Pick Pears Toggle on Script Pins",
+    "equation": "Extra Inputs → Toggle: Pick Pears",
+    "why": "Enable Pick Pears on a script input pin to receive the full Pear wrapper directly in C# or Python 3 and inspect/modify its attached metadata dictionary.",
+    "docCategory": "topic",
+    "docQuery": "Meta Data"
+  },
+  {
+    "id": "rosetta-29",
+    "category": "Rhino 9 Ecosystem",
+    "gh1": ".gh / .ghx Definition Files",
+    "gh2": ".ghz Native Files + Side-by-Side .ghdata Bridge",
+    "equation": "GH1 ⇄ .ghdata ⇄ GH2 (.ghz)",
+    "why": "Run Grasshopper 1 and GH2 side by side inside Rhino 9. Keep plugin-heavy production scripts in GH1 and exchange geometry cleanly via shared .ghdata files.",
+    "docCategory": "topic",
+    "docQuery": "Rhino"
+  },
+  {
+    "id": "rosetta-30",
+    "category": "Rhino 9 Ecosystem",
+    "gh1": "GH1 Third-Party Plugins (Ladybug, Kangaroo, Wasp)",
+    "gh2": "Incompatible SDK — Legacy Container / Stay in GH1",
+    "equation": "GH1 Plugins ≠ Native GH2 (Use Side-by-Side)",
+    "why": "GH1 plugins do not load natively in GH2 because the SDKs are completely rewritten. GH2 can wrap some .gh nodes in background containers, but McNeel recommends keeping plugin production in GH1.",
+    "docCategory": "topic",
+    "docQuery": "Compatibility"
+  },
+  {
+    "id": "rosetta-31",
+    "category": "New Native Components",
+    "gh1": "Third-Party Graph / Visibility Plugins",
+    "gh2": "Native Mesh.Graph, Isovist 3D & Physics·Material",
+    "equation": "Plugins → Native GH2 Specs (1,431 Nodes)",
+    "why": "GH2 ships with rich native computational geometry tools—including Mesh.Graph, Isovist 3D, and Physics.Material assignment—out of the box.",
+    "docCategory": "spec",
+    "docQuery": "Isovist 3D"
+  },
+  {
+    "id": "rosetta-32",
+    "category": "Precision & Tolerance",
+    "gh1": "Hidden Document Tolerance Assumptions",
+    "gh2": "Standardized Precision & Absolute Tolerance Pins",
+    "equation": "Hidden Tolerance → Explicit Tolerance Pin",
+    "why": "GH2 exposes standardized tolerance pins across geometric components so precision behavior is explicit and inspectable in the Pin Reference.",
+    "docCategory": "topic",
+    "docQuery": "Absolute Tolerance Pin"
+  }
+]

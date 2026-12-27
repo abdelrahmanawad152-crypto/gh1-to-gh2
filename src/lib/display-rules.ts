@@ -41,6 +41,9 @@ export interface PavilionParams {
   twistDeg: number;
   taper: number;
   louversPerFloor: number;
+  planAspect?: number;
+  planScale?: number;
+  louverScale?: number;
   reverseTwist?: boolean;
   cullOddLouvers?: boolean;
   graftedSites?: boolean;

@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Circle,
+  HelpCircle,
   Maximize2,
   Plus,
   Radio,
@@ -26,18 +27,26 @@ import {
   arePinTypesCompatible,
   createInitialGH2Graph,
   formatPearEntry,
+  getNodeSpec,
   GH2_COMPONENT_SPECS,
+  inferPinModifierDomain,
   PIN_MODIFIER_ORDER,
   solveGH2Graph,
   type GH2Node,
   type GH2NodeConfig,
-  type GH2NodeKind,
   type GH2PinDef,
   type GH2RibbonTab,
   type GH2Wire,
+  type LiveGH2NodeKind,
   type PinDataType,
+  type PinMetaOverrideConfig,
   type PinModifierId,
+  type WireDisplayMode,
 } from "@/lib/gh2-graph-engine";
+import {
+  loadOfficialSpecCatalog,
+  type OfficialGH2SpecItem,
+} from "@/lib/gh2-spec-catalog";
 import { GH2ComponentIcon } from "./GH2ComponentIcons";
 import {
   useOptionalHopperWorkspace,
@@ -49,6 +58,8 @@ import { GH2TopRibbon } from "./GH2TopRibbon";
 import { GH2NodeCapsule } from "./GH2NodeCapsule";
 import { GH2PinPopover } from "./GH2PinPopover";
 import { GH2QuickSearchPopup } from "./GH2QuickSearchPopup";
+import { GH2RadialMenu } from "./GH2RadialMenu";
+import { GH2DocHelpCard } from "./GH2DocHelpCard";
 import { GH2InspectorStrip } from "./GH2InspectorStrip";
 
 let globalUidSeq = 100;
@@ -84,12 +95,37 @@ function wirelessArcPath(x1: number, y1: number, x2: number, y2: number): string
   return `M ${x1} ${y1} Q ${mx} ${cy}, ${x2} ${y2}`;
 }
 
-function buildDefaultConfig(kind: GH2NodeKind): GH2NodeConfig {
+function buildDefaultConfig(
+  kind: LiveGH2NodeKind,
+  numericPreset?: number
+): GH2NodeConfig {
   switch (kind) {
     case "number-slider":
-      return { value: 12, min: 0, max: 100, step: 1, unit: "" };
+      return {
+        value: numericPreset ?? 12,
+        min: Math.min(0, numericPreset ?? 0),
+        max: Math.max(100, Math.ceil((numericPreset ?? 12) * 2)),
+        step: 1,
+        unit: "",
+      };
     case "value":
       return { textValue: "Timber.Cedar" };
+    case "text-input":
+      return { textValue: "Timber.Cedar" };
+    case "math-expression":
+      return { expression: "x * 6 + y" };
+    case "construct-series":
+      return { seriesStart: 1, seriesStep: 2, seriesCount: 6 };
+    case "construct-vector":
+      return { vecX: 0.6, vecY: 0.2, vecZ: 0.8 };
+    case "base-profile":
+      return { profileWidth: 12.0, profileDepth: 8.0 };
+    case "louver-mesh":
+      return { louverCount: 18, louverScale: 1.15 };
+    case "rotate-twist":
+      return { angleDeg: 24 };
+    case "scale-taper":
+      return { scaleFactor: 1.12 };
     case "assign-meta":
       return {
         metaKey: "Building.Zone",
@@ -107,6 +143,8 @@ function buildDefaultConfig(kind: GH2NodeKind): GH2NodeConfig {
     case "shout":
     case "listen":
       return { channel: "Solar.Field" };
+    case "looping-cluster":
+      return { loopRepeats: 3 };
     default:
       return {};
   }
@@ -115,6 +153,8 @@ function buildDefaultConfig(kind: GH2NodeKind): GH2NodeConfig {
 interface GH2CanvasWorkspaceProps {
   standalone?: boolean;
   mobileMode?: "desktop" | "canvas" | "inspector";
+  scopeActive?: boolean;
+  onToggleScope?: () => void;
   onSwitchToInspector?: () => void;
   onSwitchToCanvas?: () => void;
   onSceneChange: (scene: { params: PavilionParams; displayRules: string }) => void;
@@ -123,6 +163,8 @@ interface GH2CanvasWorkspaceProps {
 export function GH2CanvasWorkspace({
   standalone = false,
   mobileMode = "desktop",
+  scopeActive = true,
+  onToggleScope,
   onSwitchToInspector,
   onSwitchToCanvas,
   onSceneChange,
@@ -131,15 +173,18 @@ export function GH2CanvasWorkspace({
   const [nodes, setNodes] = useState<GH2Node[]>(initialGraph.nodes);
   const [wires, setWires] = useState<GH2Wire[]>(initialGraph.wires);
 
+  const [officialSpecs, setOfficialSpecs] = useState<OfficialGH2SpecItem[]>([]);
   const [activeTab, setActiveTab] = useState<GH2RibbonTab>("Params");
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 18, y: 26 });
   const [zoom, setZoom] = useState<number>(0.68);
+  const [previewDisabled, setPreviewDisabled] = useState(false);
   const [ghostOverlay, setGhostOverlay] = useState(false);
   const [missionsOpen, setMissionsOpen] = useState(false);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>("n-meta");
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [docHelpOpen, setDocHelpOpen] = useState(false);
   const [canvasFocused, setCanvasFocused] = useState(standalone);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
@@ -151,9 +196,7 @@ export function GH2CanvasWorkspace({
 
   const [pinPopover, setPinPopover] = useState<{
     nodeId: string;
-    pinId: string;
-    pinLabel: string;
-    pinDir: "in" | "out";
+    pin: GH2PinDef;
     anchorX: number;
     anchorY: number;
   } | null>(null);
@@ -163,6 +206,11 @@ export function GH2CanvasWorkspace({
     screenY: number;
     canvasX: number;
     canvasY: number;
+  } | null>(null);
+
+  const [radialMenu, setRadialMenu] = useState<{
+    screenX: number;
+    screenY: number;
   } | null>(null);
 
   const [wireDrag, setWireDrag] = useState<{
@@ -266,8 +314,22 @@ export function GH2CanvasWorkspace({
     return () => ro.disconnect();
   }, []);
 
+  // Load 1,431 official GH2 specs from cached /data/gh2-search-index.json
+  useEffect(() => {
+    let active = true;
+    void loadOfficialSpecCatalog().then((items) => {
+      if (active) setOfficialSpecs(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Real Topological Graph Solve
-  const solveResult = useMemo(() => solveGH2Graph(nodes, wires), [nodes, wires]);
+  const solveResult = useMemo(
+    () => solveGH2Graph(nodes, wires, { previewDisabled }),
+    [nodes, previewDisabled, wires]
+  );
 
   useEffect(() => {
     onSceneChange(solveResult.viewportScene);
@@ -286,7 +348,11 @@ export function GH2CanvasWorkspace({
           detail = `${n.config.value ?? 0}${n.config.unit ?? ""}`;
           break;
         case "value":
+        case "text-input":
           detail = n.config.textValue;
+          break;
+        case "math-expression":
+          detail = n.config.expression;
           break;
         case "assign-meta":
           detail = `${n.config.metaKey ?? ""}=${n.config.metaVal ?? ""} (${n.config.overrideMode ?? "strong"})`;
@@ -304,6 +370,9 @@ export function GH2CanvasWorkspace({
           break;
         case "display-rule":
           detail = `${(n.config.ruleText ?? "").split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("//")).length} rule(s)`;
+          break;
+        case "official-spec":
+          detail = n.specMeta ? `${n.specMeta.tab} · ${n.specMeta.sub}` : "Spec Reference";
           break;
         default:
           break;
@@ -527,7 +596,7 @@ export function GH2CanvasWorkspace({
       if (measured) {
         return { x: node.x + measured.dx, y: node.y + measured.dy };
       }
-      const spec = GH2_COMPONENT_SPECS[node.kind];
+      const spec = getNodeSpec(node);
       return {
         x: dir === "out" ? node.x + spec.defaultWidth : node.x,
         y: node.y + 44,
@@ -544,7 +613,7 @@ export function GH2CanvasWorkspace({
       if (measured) {
         return { x: node.x + measured.dx, y: node.y + measured.dy };
       }
-      const spec = GH2_COMPONENT_SPECS[node.kind];
+      const spec = getNodeSpec(node);
       return {
         x: dir === "out" ? node.x + spec.defaultWidth : node.x,
         y: node.y + 44,
@@ -561,7 +630,7 @@ export function GH2CanvasWorkspace({
       if (measured) {
         return { x: node.x + measured.dx, y: node.y + measured.dy };
       }
-      const spec = GH2_COMPONENT_SPECS[node.kind];
+      const spec = getNodeSpec(node);
       return { x: node.x + spec.defaultWidth * 0.5, y: node.y + 24 };
     },
     [nodes, wirelessOffsets]
@@ -653,7 +722,7 @@ export function GH2CanvasWorkspace({
 
         for (const n of nodesRef.current) {
           if (n.id === pending.nodeId) continue;
-          const spec = GH2_COMPONENT_SPECS[n.kind];
+          const spec = getNodeSpec(n);
           for (const inPin of spec.inputs) {
             if (!arePinTypesCompatible(pending.pin.type, inPin.type)) continue;
             const pos = getPinPositionLive(n.id, "in", inPin.id);
@@ -720,9 +789,7 @@ export function GH2CanvasWorkspace({
           const rect = viewportElRef.current.getBoundingClientRect();
           setPinPopover({
             nodeId: pending.nodeId,
-            pinId: pending.pin.id,
-            pinLabel: pending.pin.label,
-            pinDir: pending.pin.dir,
+            pin: pending.pin,
             anchorX: e.clientX - rect.left + 12,
             anchorY: e.clientY - rect.top - 12,
           });
@@ -845,7 +912,7 @@ export function GH2CanvasWorkspace({
 
     for (const n of curNodes) {
       const nodeEl = stage?.querySelector<HTMLElement>(`[data-gh2-node="${n.id}"]`);
-      const w = nodeEl?.offsetWidth || GH2_COMPONENT_SPECS[n.kind].defaultWidth;
+      const w = nodeEl?.offsetWidth || getNodeSpec(n).defaultWidth;
       const h = nodeEl?.offsetHeight || 165;
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
@@ -897,29 +964,37 @@ export function GH2CanvasWorkspace({
     return () => window.cancelAnimationFrame(rafId);
   }, [fitView, measureSockets, mobileMode]);
 
-  const spawnNode = useCallback(
-    (kind: GH2NodeKind, canvasX?: number, canvasY?: number) => {
-      const el = viewportElRef.current;
+  const nextSpawnCoords = useCallback((widthGuess: number, canvasX?: number, canvasY?: number) => {
+    if (canvasX !== undefined && canvasY !== undefined) {
+      return { x: canvasX, y: canvasY };
+    }
+    const el = viewportElRef.current;
+    const rect = el?.getBoundingClientRect();
+    const step = (spawnSeqRef.current % 6) * 24;
+    spawnSeqRef.current += 1;
+    const cx = rect ? rect.width * 0.45 : 260;
+    const cy = rect ? rect.height * 0.42 : 180;
+    return {
+      x: Math.round(
+        (cx - panZoomRef.current.pan.x) / panZoomRef.current.zoom -
+          widthGuess * 0.5 +
+          step
+      ),
+      y: Math.round(
+        (cy - panZoomRef.current.pan.y) / panZoomRef.current.zoom - 40 + step
+      ),
+    };
+  }, []);
+
+  const spawnLiveNode = useCallback(
+    (
+      kind: LiveGH2NodeKind,
+      canvasX?: number,
+      canvasY?: number,
+      numericPreset?: number
+    ) => {
       const spec = GH2_COMPONENT_SPECS[kind];
-      let x = canvasX;
-      let y = canvasY;
-
-      if (x === undefined || y === undefined) {
-        const rect = el?.getBoundingClientRect();
-        const step = (spawnSeqRef.current % 6) * 24;
-        spawnSeqRef.current += 1;
-        const cx = rect ? rect.width * 0.45 : 260;
-        const cy = rect ? rect.height * 0.42 : 180;
-        x = Math.round(
-          (cx - panZoomRef.current.pan.x) / panZoomRef.current.zoom -
-            spec.defaultWidth * 0.5 +
-            step
-        );
-        y = Math.round(
-          (cy - panZoomRef.current.pan.y) / panZoomRef.current.zoom - 40 + step
-        );
-      }
-
+      const { x, y } = nextSpawnCoords(spec.defaultWidth, canvasX, canvasY);
       const id = createGraphUid("n");
       const newNode: GH2Node = {
         id,
@@ -927,16 +1002,64 @@ export function GH2CanvasWorkspace({
         label: spec.name,
         x,
         y,
-        config: buildDefaultConfig(kind),
+        config: buildDefaultConfig(kind, numericPreset),
         pinModifiers: {},
       };
       setNodes((prev) => [...prev, newNode]);
       setSelectedNodeId(id);
       setSelectedWireId(null);
       setQuickSearch(null);
+      setRadialMenu(null);
     },
-    []
+    [nextSpawnCoords]
   );
+
+  const spawnOfficialSpec = useCallback(
+    (specItem: OfficialGH2SpecItem, canvasX?: number, canvasY?: number) => {
+      const { x, y } = nextSpawnCoords(220, canvasX, canvasY);
+      const id = createGraphUid("n-spec");
+      const newNode: GH2Node = {
+        id,
+        kind: "official-spec",
+        label: specItem.title,
+        x,
+        y,
+        config: {},
+        pinModifiers: {},
+        specMeta: {
+          docId: specItem.docId,
+          slug: specItem.slug,
+          title: specItem.title,
+          tab: specItem.tab,
+          sub: specItem.sub,
+          summary: specItem.summary,
+          url: specItem.url,
+          inputs: specItem.inputs,
+          outputs: specItem.outputs,
+        },
+      };
+      setNodes((prev) => [...prev, newNode]);
+      setSelectedNodeId(id);
+      setSelectedWireId(null);
+      setQuickSearch(null);
+      setRadialMenu(null);
+    },
+    [nextSpawnCoords]
+  );
+
+  const handleResetGraph = useCallback(() => {
+    const fresh = createInitialGH2Graph();
+    setNodes(fresh.nodes);
+    setWires(fresh.wires);
+    setPreviewDisabled(false);
+    setSelectedNodeId("n-meta");
+    setSelectedWireId(null);
+    setPinPopover(null);
+    setQuickSearch(null);
+    setRadialMenu(null);
+    setDocHelpOpen(false);
+    window.requestAnimationFrame(() => fitView());
+  }, [fitView]);
 
   const handleCanvasPointerDownCapture = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!spaceDownRef.current || e.button !== 0) return;
@@ -966,6 +1089,7 @@ export function GH2CanvasWorkspace({
     setSelectedWireId(null);
     setPinPopover(null);
     setQuickSearch(null);
+    setRadialMenu(null);
     setMissionsOpen(false);
     if (e.button !== 0) return;
 
@@ -1019,6 +1143,24 @@ export function GH2CanvasWorkspace({
     const canvasX = Math.round((screenX - pan.x) / zoom);
     const canvasY = Math.round((screenY - pan.y) / zoom);
     setQuickSearch({ screenX, screenY, canvasX, canvasY });
+    setRadialMenu(null);
+    setPinPopover(null);
+    setSelectedWireId(null);
+  };
+
+  const handleCanvasContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("[data-gh2-node]") || target?.closest("[data-gh2-overlay]")) {
+      return;
+    }
+    e.preventDefault();
+    if (!viewportElRef.current) return;
+    const rect = viewportElRef.current.getBoundingClientRect();
+    setRadialMenu({
+      screenX: e.clientX - rect.left,
+      screenY: e.clientY - rect.top,
+    });
+    setQuickSearch(null);
     setPinPopover(null);
     setSelectedWireId(null);
   };
@@ -1154,9 +1296,65 @@ export function GH2CanvasWorkspace({
     []
   );
 
+  const toggleNodePinTypeModifier = useCallback(
+    (nodeId: string, modKey: string, typeModId: string) => {
+      setNodes((prev) =>
+        prev.map((n) => {
+          if (n.id !== nodeId) return n;
+          const curMap = n.pinTypeModifiers ?? {};
+          const existing = curMap[modKey] ?? [];
+          const next = existing.includes(typeModId)
+            ? existing.filter((m) => m !== typeModId)
+            : [...existing, typeModId];
+          return {
+            ...n,
+            pinTypeModifiers: { ...curMap, [modKey]: next },
+          };
+        })
+      );
+    },
+    []
+  );
+
+  const updateNodePinMetaOverride = useCallback(
+    (nodeId: string, modKey: string, patch: Partial<PinMetaOverrideConfig>) => {
+      setNodes((prev) =>
+        prev.map((n) => {
+          if (n.id !== nodeId) return n;
+          const curMap = n.pinMetaOverrides ?? {};
+          const prevCfg: PinMetaOverrideConfig = curMap[modKey] ?? {
+            mode: "none",
+            key: "Building.Zone",
+            value: "Pavilion.A",
+          };
+          return {
+            ...n,
+            pinMetaOverrides: { ...curMap, [modKey]: { ...prevCfg, ...patch } },
+          };
+        })
+      );
+    },
+    []
+  );
+
+  const updateNodePinWireDisplay = useCallback(
+    (nodeId: string, modKey: string, mode: WireDisplayMode) => {
+      setNodes((prev) =>
+        prev.map((n) => {
+          if (n.id !== nodeId) return n;
+          return {
+            ...n,
+            pinWireDisplay: { ...(n.pinWireDisplay ?? {}), [modKey]: mode },
+          };
+        })
+      );
+    },
+    []
+  );
+
   const activeInspectorNode = selectedNode ?? nodes[0] ?? null;
   const activeInspectorSpec = activeInspectorNode
-    ? GH2_COMPONENT_SPECS[activeInspectorNode.kind]
+    ? getNodeSpec(activeInspectorNode)
     : null;
   const activeInspectorResult = activeInspectorNode
     ? solveResult.nodeResults[activeInspectorNode.id]
@@ -1172,24 +1370,31 @@ export function GH2CanvasWorkspace({
         <GH2TopRibbon
           activeTab={activeTab}
           onSelectTab={setActiveTab}
-          onSpawnNode={(k) => spawnNode(k)}
+          officialSpecs={officialSpecs}
+          onSpawnLiveNode={(k) => spawnLiveNode(k)}
+          onSpawnOfficialSpec={(spec) => spawnOfficialSpec(spec)}
+          onOpenQuickSearch={() => {
+            const rect = viewportElRef.current?.getBoundingClientRect();
+            const sx = rect ? rect.width * 0.35 : 80;
+            const sy = rect ? rect.height * 0.25 : 80;
+            setQuickSearch({
+              screenX: sx,
+              screenY: sy,
+              canvasX: Math.round((sx - pan.x) / zoom),
+              canvasY: Math.round((sy - pan.y) / zoom),
+            });
+            setRadialMenu(null);
+          }}
           solveTimeMs={solveResult.solveTimeMs}
           hasCycle={solveResult.hasCycle}
+          previewDisabled={previewDisabled}
+          onTogglePreview={() => setPreviewDisabled((v) => !v)}
           ghostOverlay={ghostOverlay}
           onToggleGhost={() => setGhostOverlay((v) => !v)}
           missions={missions}
           missionsOpen={missionsOpen}
           onToggleMissions={() => setMissionsOpen((v) => !v)}
-          onResetGraph={() => {
-            const fresh = createInitialGH2Graph();
-            setNodes(fresh.nodes);
-            setWires(fresh.wires);
-            setSelectedNodeId("n-meta");
-            setSelectedWireId(null);
-            setPinPopover(null);
-            setQuickSearch(null);
-            window.requestAnimationFrame(() => fitView());
-          }}
+          onResetGraph={handleResetGraph}
         />
       )}
 
@@ -1226,6 +1431,7 @@ export function GH2CanvasWorkspace({
             <div className="flex flex-wrap gap-1.5">
               {nodes.map((n) => {
                 const isSel = activeInspectorNode?.id === n.id;
+                const nSpec = getNodeSpec(n);
                 return (
                   <button
                     key={n.id}
@@ -1237,8 +1443,12 @@ export function GH2CanvasWorkspace({
                         : "border-[#141517]/12 bg-white text-[#141517] hover:border-[#059669]"
                     }`}
                   >
-                    <GH2ComponentIcon kind={n.kind} className="h-3.5 w-3.5 shrink-0" />
-                    <span>{n.label || GH2_COMPONENT_SPECS[n.kind].name}</span>
+                    <GH2ComponentIcon
+                      kind={n.kind}
+                      tab={nSpec.category}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    <span>{n.label || nSpec.name}</span>
                   </button>
                 );
               })}
@@ -1253,13 +1463,27 @@ export function GH2CanvasWorkspace({
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#141517]/10 bg-[#FAF9F5]">
                     <GH2ComponentIcon
                       kind={activeInspectorNode.kind}
+                      tab={activeInspectorSpec.category}
                       className="h-4 w-4"
                     />
                   </span>
                   <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold text-[#141517]">
-                      {activeInspectorNode.label || activeInspectorSpec.name}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="truncate text-sm font-semibold text-[#141517]">
+                        {activeInspectorNode.label || activeInspectorSpec.name}
+                      </h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold ${
+                          activeInspectorNode.kind === "official-spec"
+                            ? "border border-[#2C3038]/20 bg-[#FAF9F5] text-[#52555C]"
+                            : "bg-[#059669]/12 text-[#047857]"
+                        }`}
+                      >
+                        {activeInspectorNode.kind === "official-spec"
+                          ? "Official Spec"
+                          : "Live 3D"}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-[#52555C]">
                       {activeInspectorSpec.description}
                     </p>
@@ -1270,6 +1494,20 @@ export function GH2CanvasWorkspace({
                   {activeInspectorResult?.twigCount ?? 0}T
                 </span>
               </div>
+
+              {activeInspectorNode.kind === "official-spec" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDocHelpOpen(true);
+                    onSwitchToCanvas?.();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#059669]/30 bg-[#059669]/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-[#047857]"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  <span>Open Official Rhino 9.4 Spec Doc →</span>
+                </button>
+              )}
 
               {activeInspectorResult?.warning && (
                 <div className="rounded-xl border border-[#D97706]/30 bg-[#D97706]/10 px-3 py-2 font-mono text-[11px] text-[#B45309]">
@@ -1433,8 +1671,13 @@ export function GH2CanvasWorkspace({
               setSpaceHeld(true);
               pannedWhileSpaceRef.current = false;
             }
+          } else if (e.key === "F1") {
+            e.preventDefault();
+            setDocHelpOpen(true);
           } else if (e.key === "Escape") {
             setQuickSearch(null);
+            setRadialMenu(null);
+            setDocHelpOpen(false);
             setPinPopover(null);
             setSelectedWireId(null);
             setCanvasFocused(false);
@@ -1452,20 +1695,23 @@ export function GH2CanvasWorkspace({
             setSpaceHeld(false);
             if (!pannedWhileSpaceRef.current && viewportElRef.current) {
               const rect = viewportElRef.current.getBoundingClientRect();
-              const sx = rect.width * 0.4;
-              const sy = rect.height * 0.34;
-              setQuickSearch({
-                screenX: sx,
-                screenY: sy,
-                canvasX: Math.round((sx - pan.x) / zoom),
-                canvasY: Math.round((sy - pan.y) / zoom),
-              });
+              setRadialMenu((prev) =>
+                prev
+                  ? null
+                  : {
+                      screenX: rect.width * 0.5,
+                      screenY: rect.height * 0.48,
+                    }
+              );
+              setQuickSearch(null);
+              setPinPopover(null);
             }
           }
         }}
         onPointerDownCapture={handleCanvasPointerDownCapture}
         onPointerDown={handleCanvasPointerDown}
         onDoubleClick={handleCanvasDoubleClick}
+        onContextMenu={handleCanvasContextMenu}
         style={{
           backgroundColor: "#F4F3EE",
           backgroundImage:
@@ -1584,22 +1830,39 @@ export function GH2CanvasWorkspace({
               );
             })}
 
-            {/* Physical Wires (scalar hairline, flat Pear double-line, tree dashed double-line) */}
+            {/* Physical Wires (Item: single thin, Twig: double parallel, Tree: dashed double) */}
             {wires.map((w) => {
               const fromPos = getPinPosition(w.fromNodeId, "out", w.fromPinId);
               const toPos = getPinPosition(w.toNodeId, "in", w.toPinId);
               const d = bezierPath(fromPos.x, fromPos.y, toPos.x, toPos.y);
               const isSelected = selectedWireId === w.id;
-              const twigCount =
-                solveResult.nodeResults[w.fromNodeId]?.outputTwigCounts[
+              const fromNode = nodes.find((n) => n.id === w.fromNodeId);
+              const toNode = nodes.find((n) => n.id === w.toNodeId);
+              const fromDisplay = fromNode?.pinWireDisplay?.[`out:${w.fromPinId}`] ?? "default";
+              const toDisplay = toNode?.pinWireDisplay?.[`in:${w.toPinId}`] ?? "default";
+              const wireDisplay: WireDisplayMode =
+                fromDisplay === "hidden" || toDisplay === "hidden"
+                  ? "hidden"
+                  : fromDisplay === "faint" || toDisplay === "faint"
+                  ? "faint"
+                  : "default";
+
+              const structure =
+                solveResult.nodeResults[w.fromNodeId]?.outputStructures[
                   w.fromPinId
-                ];
-              const isPearStream = twigCount !== undefined;
-              const isMultiTwig = (twigCount ?? 0) > 1;
+                ] ?? "item";
               const railColor = isSelected ? "#059669" : "#2C3038";
+              const wireOpacity =
+                wireDisplay === "hidden"
+                  ? isSelected
+                    ? 0.45
+                    : 0.08
+                  : wireDisplay === "faint"
+                  ? 0.28
+                  : 1;
 
               return (
-                <g key={w.id}>
+                <g key={w.id} style={{ opacity: wireOpacity }}>
                   <path
                     d={d}
                     fill="none"
@@ -1611,25 +1874,26 @@ export function GH2CanvasWorkspace({
                       setSelectedWireId(w.id);
                       setPinPopover(null);
                       setQuickSearch(null);
+                      setRadialMenu(null);
                     }}
                   />
-                  {!isPearStream ? (
+                  {structure === "item" ? (
                     <path
                       d={d}
                       fill="none"
                       stroke={railColor}
-                      strokeWidth={isSelected ? "2.8" : "1.8"}
+                      strokeWidth={isSelected ? "2.6" : "1.75"}
                       strokeLinecap="round"
                     />
                   ) : (
                     <>
-                      {isMultiTwig && (
+                      {structure === "tree" && (
                         <path
                           d={d}
                           fill="none"
                           stroke={railColor}
-                          strokeOpacity="0.24"
-                          strokeWidth={isSelected ? "5.2" : "4.4"}
+                          strokeOpacity="0.22"
+                          strokeWidth={isSelected ? "5.6" : "4.8"}
                           strokeLinecap="round"
                         />
                       )}
@@ -1638,7 +1902,7 @@ export function GH2CanvasWorkspace({
                         fill="none"
                         stroke={railColor}
                         strokeWidth={isSelected ? "5.4" : "4.6"}
-                        strokeDasharray={isMultiTwig ? "10 4" : undefined}
+                        strokeDasharray={structure === "tree" ? "10 4" : undefined}
                         strokeLinecap="round"
                       />
                       <path
@@ -1646,7 +1910,7 @@ export function GH2CanvasWorkspace({
                         fill="none"
                         stroke="#F4F3EE"
                         strokeWidth="1.8"
-                        strokeDasharray={isMultiTwig ? "10 4" : undefined}
+                        strokeDasharray={structure === "tree" ? "10 4" : undefined}
                         strokeLinecap="round"
                       />
                     </>
@@ -1697,6 +1961,7 @@ export function GH2CanvasWorkspace({
                 setSelectedNodeId(node.id);
                 setSelectedWireId(null);
                 setQuickSearch(null);
+                setRadialMenu(null);
               }}
               onStartDrag={(e) => {
                 dragNodeRef.current = {
@@ -1716,6 +1981,10 @@ export function GH2CanvasWorkspace({
                       : n
                   )
                 );
+              }}
+              onOpenDocHelp={() => {
+                setSelectedNodeId(node.id);
+                setDocHelpOpen(true);
               }}
               onDelete={() => {
                 setNodes((prev) => prev.filter((n) => n.id !== node.id));
@@ -1743,7 +2012,6 @@ export function GH2CanvasWorkspace({
                   dragActivated: false,
                 };
                 setDragActive("wire");
-                // Keep initial curX/curY ready once drag threshold passes
                 void curX;
                 void curY;
               }}
@@ -1766,12 +2034,11 @@ export function GH2CanvasWorkspace({
                 const rect = viewportElRef.current.getBoundingClientRect();
                 setPinPopover({
                   nodeId: node.id,
-                  pinId: pin.id,
-                  pinLabel: pin.label,
-                  pinDir: pin.dir,
+                  pin,
                   anchorX: e.clientX - rect.left + 12,
                   anchorY: e.clientY - rect.top - 12,
                 });
+                setRadialMenu(null);
               }}
             />
           ))}
@@ -1812,15 +2079,35 @@ export function GH2CanvasWorkspace({
         {pinPopover && (() => {
           const targetNode = nodes.find((n) => n.id === pinPopover.nodeId);
           if (!targetNode) return null;
-          const modKey = `${pinPopover.pinDir}:${pinPopover.pinId}`;
+          const modKey = `${pinPopover.pin.dir}:${pinPopover.pin.id}`;
           const activeMods = targetNode.pinModifiers[modKey] ?? [];
+          const activeTypeMods = targetNode.pinTypeModifiers?.[modKey] ?? [];
+          const metaOverride: PinMetaOverrideConfig = targetNode.pinMetaOverrides?.[modKey] ?? {
+            mode: "none",
+            key: "Building.Zone",
+            value: "Pavilion.A",
+          };
+          const wireDisplay: WireDisplayMode =
+            targetNode.pinWireDisplay?.[modKey] ?? "default";
+          const connectedWire = wires.find((w) =>
+            pinPopover.pin.dir === "in"
+              ? w.toNodeId === targetNode.id && w.toPinId === pinPopover.pin.id
+              : w.fromNodeId === targetNode.id && w.fromPinId === pinPopover.pin.id
+          );
           const evalRes = solveResult.nodeResults[targetNode.id];
+          const domain = inferPinModifierDomain(pinPopover.pin, targetNode.kind);
+
           return (
             <GH2PinPopover
               nodeLabel={targetNode.label}
-              pinLabel={pinPopover.pinLabel}
-              pinDir={pinPopover.pinDir}
+              pinLabel={pinPopover.pin.label}
+              pinDir={pinPopover.pin.dir}
+              domain={domain}
               activeMods={activeMods}
+              activeTypeMods={activeTypeMods}
+              metaOverride={metaOverride}
+              wireDisplay={wireDisplay}
+              hasWiredConnection={Boolean(connectedWire)}
               pearCount={evalRes?.pearCount ?? 0}
               twigCount={evalRes?.twigCount ?? 0}
               anchorX={pinPopover.anchorX}
@@ -1830,22 +2117,80 @@ export function GH2CanvasWorkspace({
               onToggleModifier={(mod: PinModifierId) => {
                 toggleNodePinModifier(targetNode.id, modKey, mod);
               }}
+              onToggleTypeModifier={(typeModId: string) => {
+                toggleNodePinTypeModifier(targetNode.id, modKey, typeModId);
+              }}
+              onUpdateMetaOverride={(patch) => {
+                updateNodePinMetaOverride(targetNode.id, modKey, patch);
+              }}
+              onChangeWireDisplay={(mode) => {
+                updateNodePinWireDisplay(targetNode.id, modKey, mode);
+              }}
+              onSplitToShout={
+                connectedWire
+                  ? () => {
+                      splitWireToShout(connectedWire.id);
+                      setPinPopover(null);
+                    }
+                  : undefined
+              }
               onClose={() => setPinPopover(null)}
             />
           );
         })()}
 
-        {/* GH2 Quick-Search Popup (Double-click empty canvas or tap Space) */}
+        {/* GH2 Quick-Search Popup (Double-click empty canvas or Catalog search) */}
         {quickSearch && (
           <GH2QuickSearchPopup
             screenX={quickSearch.screenX}
             screenY={quickSearch.screenY}
             containerWidth={viewportSize.width}
             containerHeight={viewportSize.height}
-            onSelectKind={(kind) =>
-              spawnNode(kind, quickSearch.canvasX, quickSearch.canvasY)
+            officialSpecs={officialSpecs}
+            onSelectLiveKind={(kind, numericPreset) =>
+              spawnLiveNode(kind, quickSearch.canvasX, quickSearch.canvasY, numericPreset)
+            }
+            onSelectOfficialSpec={(spec) =>
+              spawnOfficialSpec(spec, quickSearch.canvasX, quickSearch.canvasY)
             }
             onClose={() => setQuickSearch(null)}
+          />
+        )}
+
+        {/* GH2 Spacebar / Right-Click Radial Menu */}
+        {radialMenu && (
+          <GH2RadialMenu
+            screenX={radialMenu.screenX}
+            screenY={radialMenu.screenY}
+            containerWidth={viewportSize.width}
+            containerHeight={viewportSize.height}
+            previewDisabled={previewDisabled}
+            ghostOverlay={ghostOverlay}
+            scopeActive={scopeActive}
+            onZoomExtents={fitView}
+            onTogglePreview={() => setPreviewDisabled((v) => !v)}
+            onToggleGhost={() => setGhostOverlay((v) => !v)}
+            onResetGraph={handleResetGraph}
+            onTogglePearScope={() => onToggleScope?.()}
+            onOpenDocs={() => setDocHelpOpen(true)}
+            onOpenSearch={() => {
+              setRadialMenu(null);
+              setQuickSearch({
+                screenX: radialMenu.screenX - 160,
+                screenY: radialMenu.screenY - 140,
+                canvasX: Math.round((radialMenu.screenX - pan.x) / zoom),
+                canvasY: Math.round((radialMenu.screenY - pan.y) / zoom),
+              });
+            }}
+            onClose={() => setRadialMenu(null)}
+          />
+        )}
+
+        {/* GH2 ? / F1 Official Documentation Floating Card */}
+        {docHelpOpen && (
+          <GH2DocHelpCard
+            node={selectedNode}
+            onClose={() => setDocHelpOpen(false)}
           />
         )}
 
@@ -1930,7 +2275,7 @@ export function GH2CanvasWorkspace({
           )}
 
           <span className="hidden xl:inline rounded-full border border-[#141517]/10 bg-white/80 px-2.5 py-1 font-mono text-[9.5px] text-[#52555C]">
-            Dbl-click / Space: Search · Drag Pin: Wire
+            Dbl-click: Search 1,431 · Space/Right-click: Radial · F1: ? Doc
           </span>
         </div>
       </div>
@@ -1942,6 +2287,7 @@ export function GH2CanvasWorkspace({
           result={selectedNode ? solveResult.nodeResults[selectedNode.id] : undefined}
           collapsed={inspectorCollapsed}
           onToggleCollapse={() => setInspectorCollapsed((v) => !v)}
+          onOpenDocHelp={() => setDocHelpOpen(true)}
           onClose={() => setSelectedNodeId(null)}
         />
       )}

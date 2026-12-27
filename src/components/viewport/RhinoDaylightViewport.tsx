@@ -665,7 +665,7 @@ export const RhinoDaylightViewport = forwardRef<
   }, [interactive, enableZoom]);
 
   const metaOverridesKey = JSON.stringify(params.metaOverrides ?? null);
-  const structKey = `${params.floors}|${params.twistDeg}|${params.taper}|${params.louversPerFloor}|${Boolean(params.reverseTwist)}|${Boolean(params.cullOddLouvers)}|${Boolean(params.graftedSites)}|${Boolean(params.flattenedSites)}|${Boolean(params.sortedBySolar)}|${metaOverridesKey}`;
+  const structKey = `${params.floors}|${params.twistDeg}|${params.taper}|${params.louversPerFloor}|${params.planAspect ?? 1}|${params.planScale ?? 1}|${params.louverScale ?? 1}|${Boolean(params.reverseTwist)}|${Boolean(params.cullOddLouvers)}|${Boolean(params.graftedSites)}|${Boolean(params.flattenedSites)}|${Boolean(params.sortedBySolar)}|${metaOverridesKey}`;
 
   // Rebuild architectural pavilion geometry whenever structural params change
   useEffect(() => {
@@ -679,8 +679,11 @@ export const RhinoDaylightViewport = forwardRef<
     const floors = Math.max(3, Math.min(14, Math.round(params.floors)));
     const louversPerFloor = Math.max(4, Math.min(28, Math.round(params.louversPerFloor)));
     const floorHeight = 2.35;
-    const baseWidth = 11.2;
-    const baseDepth = 8.4;
+    const planScale = Math.max(0.55, Math.min(1.6, params.planScale ?? 1));
+    const planAspect = Math.max(0.55, Math.min(1.8, params.planAspect ?? 1));
+    const louverScale = Math.max(0.5, Math.min(2.0, params.louverScale ?? 1));
+    const baseWidth = 11.2 * planScale * planAspect;
+    const baseDepth = (8.4 * planScale) / Math.sqrt(planAspect);
     const sunDir = new THREE.Vector3(0.65, 0.55, 0.52).normalize();
     const effectiveTwistDeg = params.reverseTwist ? -params.twistDeg : params.twistDeg;
     const overrideOps = params.metaOverrides?.ops;
@@ -899,7 +902,11 @@ export const RhinoDaylightViewport = forwardRef<
             ? 0.68 + 0.3 * (idx / Math.max(1, floorLouvers.length - 1))
             : 0.96;
           const louverH = coreH * heightScale;
-          const louverGeo = new THREE.BoxGeometry(0.16, louverH, 0.54);
+          const louverGeo = new THREE.BoxGeometry(
+            0.16 * louverScale,
+            louverH,
+            0.54 * louverScale
+          );
           const louverMat = new THREE.MeshStandardMaterial({
             color: 0xc58b52,
             roughness: 0.68,

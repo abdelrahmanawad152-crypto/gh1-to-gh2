@@ -25,10 +25,15 @@ export interface SearchDocItem {
   summary: string;
   headings: string;
   snippet: string;
+  tab?: string;
+  sub?: string;
+  ins?: [string, string][];
+  outs?: [string, string][];
 }
 
 interface SearchBundle {
   rosetta: RosettaEntry[];
+  items: SearchDocItem[];
   docsById: Map<string, SearchDocItem>;
   miniSearch: MiniSearch<SearchDocItem>;
   totalDocs: number;
@@ -69,6 +74,7 @@ export async function loadSearchBundle(): Promise<SearchBundle> {
 
       return {
         rosetta,
+        items,
         docsById,
         miniSearch,
         totalDocs: indexPayload.total ?? items.length,

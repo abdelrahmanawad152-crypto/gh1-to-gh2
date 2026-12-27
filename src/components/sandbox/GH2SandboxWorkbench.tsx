@@ -227,6 +227,8 @@ export function GH2SandboxWorkbench({ standalone = false }: { standalone?: boole
         <GH2CanvasWorkspace
           standalone={standalone}
           onSceneChange={handleSceneChange}
+          scopeActive={scopeActive}
+          onToggleScope={() => setScopeActive((v) => !v)}
           mobileMode={
             isCompactLayout
               ? mobileTab === "inspector"

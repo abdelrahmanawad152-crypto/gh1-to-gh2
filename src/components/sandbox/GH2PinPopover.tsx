@@ -1,18 +1,27 @@
 "use client";
 
 import React from "react";
-import { X } from "lucide-react";
+import { Scissors, X } from "lucide-react";
 import {
   PIN_MODIFIER_ORDER,
   sortPinModifiers,
+  TYPE_MODIFIERS_BY_DOMAIN,
+  type PinMetaOverrideConfig,
   type PinModifierId,
+  type TypeModifierDomain,
+  type WireDisplayMode,
 } from "@/lib/gh2-graph-engine";
 
 interface GH2PinPopoverProps {
   nodeLabel: string;
   pinLabel: string;
   pinDir: "in" | "out";
+  domain: TypeModifierDomain;
   activeMods: PinModifierId[];
+  activeTypeMods: string[];
+  metaOverride: PinMetaOverrideConfig;
+  wireDisplay: WireDisplayMode;
+  hasWiredConnection: boolean;
   pearCount: number;
   twigCount: number;
   anchorX: number;
@@ -20,6 +29,10 @@ interface GH2PinPopoverProps {
   containerWidth?: number;
   containerHeight?: number;
   onToggleModifier: (mod: PinModifierId) => void;
+  onToggleTypeModifier: (typeModId: string) => void;
+  onUpdateMetaOverride: (patch: Partial<PinMetaOverrideConfig>) => void;
+  onChangeWireDisplay: (mode: WireDisplayMode) => void;
+  onSplitToShout?: () => void;
   onClose: () => void;
 }
 
@@ -27,7 +40,12 @@ export function GH2PinPopover({
   nodeLabel,
   pinLabel,
   pinDir,
+  domain,
   activeMods,
+  activeTypeMods,
+  metaOverride,
+  wireDisplay,
+  hasWiredConnection,
   pearCount,
   twigCount,
   anchorX,
@@ -35,12 +53,18 @@ export function GH2PinPopover({
   containerWidth = 640,
   containerHeight = 480,
   onToggleModifier,
+  onToggleTypeModifier,
+  onUpdateMetaOverride,
+  onChangeWireDisplay,
+  onSplitToShout,
   onClose,
 }: GH2PinPopoverProps) {
   const ordered = sortPinModifiers(activeMods);
-  const popW = Math.min(292, Math.max(240, containerWidth - 24));
+  const typeModifiers = TYPE_MODIFIERS_BY_DOMAIN[domain] ?? [];
+  const popW = Math.min(324, Math.max(254, containerWidth - 24));
   const maxX = Math.max(12, containerWidth - popW - 12);
-  const maxY = Math.max(12, containerHeight - 310);
+  const maxH = Math.max(240, containerHeight - 24);
+  const maxY = Math.max(12, containerHeight - Math.min(430, maxH));
 
   return (
     <div
@@ -55,15 +79,17 @@ export function GH2PinPopover({
         left: `${Math.max(12, Math.min(anchorX, maxX))}px`,
         top: `${Math.max(12, Math.min(anchorY, maxY))}px`,
         width: `${popW}px`,
+        maxHeight: `${maxH}px`,
       }}
-      className="absolute z-40 rounded-2xl border border-[#141517]/18 bg-[#FAF9F5]/98 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
+      className="absolute z-40 overflow-y-auto overscroll-contain rounded-2xl border-[1.25px] border-[#2C3038]/25 bg-[#FAF9F5]/98 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
     >
+      {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-[#141517]/10 pb-2">
-        <div>
+        <div className="min-w-0">
           <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#059669]">
             GH2 Pin Inspector · {pinDir === "in" ? "Input" : "Output"}
           </div>
-          <div className="text-xs font-semibold text-[#141517]">
+          <div className="truncate text-xs font-semibold text-[#141517]">
             {nodeLabel} → <span className="font-mono">{pinLabel}</span>
           </div>
         </div>
@@ -77,16 +103,16 @@ export function GH2PinPopover({
         </button>
       </div>
 
-      {/* Toggleable Pin Modifier Pills */}
+      {/* 1. 13 Standard Modifiers */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between font-mono text-[10px] text-[#52555C]">
-          <span>Toggle Modifiers</span>
+        <div className="flex items-center justify-between font-mono text-[9.5px] text-[#52555C]">
+          <span>13 Standard Modifiers</span>
           <span>
             {pearCount} Pears · {twigCount} Twigs
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-1">
           {PIN_MODIFIER_ORDER.map((mod) => {
             const on = activeMods.includes(mod.id);
             return (
@@ -95,15 +121,17 @@ export function GH2PinPopover({
                 type="button"
                 title={mod.hint}
                 onClick={() => onToggleModifier(mod.id)}
-                className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left font-mono text-[10.5px] transition-colors ${
+                className={`flex items-center justify-between rounded-lg border px-2 py-1 text-left font-mono text-[10px] transition-colors ${
                   on
                     ? "border-[#059669] bg-[#059669]/12 font-semibold text-[#141517]"
                     : "border-[#141517]/12 bg-white text-[#52555C] hover:border-[#141517]/30"
                 }`}
               >
-                <span className="truncate">{mod.label}</span>
+                <span className="truncate">
+                  {mod.order}. {mod.label}
+                </span>
                 <span
-                  className="ml-1.5 h-2.5 w-2.5 shrink-0 rounded-full border"
+                  className="ml-1 h-2 w-2 shrink-0 rounded-full border"
                   style={{
                     backgroundColor: on ? mod.color : "transparent",
                     borderColor: on ? mod.color : "#8A8D96",
@@ -115,13 +143,13 @@ export function GH2PinPopover({
         </div>
       </div>
 
-      {/* Fixed Internal Execution Order */}
-      <div className="rounded-xl border border-[#141517]/10 bg-white/85 px-2.5 py-2 space-y-1">
-        <div className="font-mono text-[9.5px] uppercase tracking-wider text-[#52555C]">
+      {/* Fixed Internal Execution Order Strip */}
+      <div className="rounded-xl border border-[#141517]/10 bg-white/90 px-2.5 py-1.5 space-y-1">
+        <div className="font-mono text-[9px] uppercase tracking-wider text-[#52555C]">
           Fixed Internal Execution Order
         </div>
         {ordered.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] text-[#141517]">
+          <div className="flex flex-wrap items-center gap-1 font-mono text-[9.5px] text-[#141517]">
             {ordered.map((m, idx) => (
               <React.Fragment key={m.id}>
                 <span className="inline-flex items-center gap-1 rounded bg-[#EAE8E1] px-1.5 py-0.5">
@@ -140,9 +168,120 @@ export function GH2PinPopover({
             ))}
           </div>
         ) : (
-          <div className="font-mono text-[10px] text-[#8A8D96]">
-            Pass-through (no modifiers active)
+          <div className="font-mono text-[9.5px] text-[#8A8D96]">
+            Pass-through (click any modifier above)
           </div>
+        )}
+      </div>
+
+      {/* 2. Type-Specific Modifiers */}
+      {typeModifiers.length > 0 && (
+        <div className="space-y-1.5 border-t border-[#141517]/10 pt-2">
+          <div className="font-mono text-[9.5px] uppercase tracking-wider text-[#52555C]">
+            Type-Specific ({domain})
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {typeModifiers.map((tm) => {
+              const on = activeTypeMods.includes(tm.id);
+              return (
+                <button
+                  key={tm.id}
+                  type="button"
+                  title={tm.hint}
+                  onClick={() => onToggleTypeModifier(tm.id)}
+                  className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-medium transition-colors ${
+                    on
+                      ? "border-[#059669] bg-[#059669] text-white"
+                      : "border-[#141517]/14 bg-white text-[#52555C] hover:border-[#059669] hover:text-[#141517]"
+                  }`}
+                >
+                  {tm.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 3. Meta Data Override (Strong | Weak) */}
+      <div className="space-y-1.5 border-t border-[#141517]/10 pt-2">
+        <div className="flex items-center justify-between font-mono text-[9.5px]">
+          <span className="uppercase tracking-wider text-[#52555C]">
+            Meta Data Override
+          </span>
+          <div className="inline-flex rounded-full border border-[#141517]/12 bg-white p-0.5">
+            {(["none", "strong", "weak"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onUpdateMetaOverride({ mode })}
+                className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold capitalize transition-colors ${
+                  metaOverride.mode === mode
+                    ? mode === "none"
+                      ? "bg-[#141517] text-white"
+                      : "bg-[#059669] text-white"
+                    : "text-[#52555C] hover:text-[#141517]"
+                }`}
+              >
+                {mode === "none" ? "Off" : mode}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {metaOverride.mode !== "none" && (
+          <div className="grid grid-cols-2 gap-1.5">
+            <input
+              value={metaOverride.key}
+              onChange={(e) => onUpdateMetaOverride({ key: e.target.value })}
+              placeholder="Word.Casing"
+              aria-label="Pin meta override key"
+              className="rounded-lg border border-[#141517]/14 bg-white px-2 py-1 font-mono text-[10px] text-[#141517] focus:border-[#059669] focus:outline-none"
+            />
+            <input
+              value={metaOverride.value}
+              onChange={(e) => onUpdateMetaOverride({ value: e.target.value })}
+              placeholder="Value"
+              aria-label="Pin meta override value"
+              className="rounded-lg border border-[#141517]/14 bg-white px-2 py-1 font-mono text-[10px] text-[#047857] focus:border-[#059669] focus:outline-none"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* 4. Wire Display & Split to Shout/Listen */}
+      <div className="space-y-1.5 border-t border-[#141517]/10 pt-2">
+        <div className="flex items-center justify-between font-mono text-[9.5px]">
+          <span className="uppercase tracking-wider text-[#52555C]">
+            Wire Display
+          </span>
+          <div className="inline-flex rounded-full border border-[#141517]/12 bg-white p-0.5">
+            {(["default", "faint", "hidden"] as WireDisplayMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onChangeWireDisplay(mode)}
+                className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold capitalize transition-colors ${
+                  wireDisplay === mode
+                    ? "bg-[#141517] text-white"
+                    : "text-[#52555C] hover:text-[#141517]"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {hasWiredConnection && onSplitToShout && (
+          <button
+            type="button"
+            onClick={onSplitToShout}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#059669]/35 bg-[#059669]/10 py-1.5 font-mono text-[10px] font-semibold text-[#047857] hover:bg-[#059669] hover:text-white transition-colors"
+          >
+            <Scissors className="h-3 w-3" />
+            <span>Split Wire → Shout / Listen</span>
+          </button>
         )}
       </div>
     </div>

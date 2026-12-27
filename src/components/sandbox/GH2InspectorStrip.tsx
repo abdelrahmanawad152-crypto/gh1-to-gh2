@@ -1,10 +1,10 @@
 "use client";
 
 import React from "react";
-import { ChevronDown, ChevronUp, Layers, X } from "lucide-react";
+import { ChevronDown, ChevronUp, HelpCircle, Layers, X } from "lucide-react";
 import {
   formatPearEntry,
-  GH2_COMPONENT_SPECS,
+  getNodeSpec,
   sortPinModifiers,
   type GH2Node,
   type NodeEvalResult,
@@ -16,6 +16,7 @@ interface GH2InspectorStripProps {
   result: NodeEvalResult | undefined;
   collapsed: boolean;
   onToggleCollapse: () => void;
+  onOpenDocHelp: () => void;
   onClose: () => void;
 }
 
@@ -24,11 +25,13 @@ export function GH2InspectorStrip({
   result,
   collapsed,
   onToggleCollapse,
+  onOpenDocHelp,
   onClose,
 }: GH2InspectorStripProps) {
   if (!node) return null;
 
-  const spec = GH2_COMPONENT_SPECS[node.kind];
+  const spec = getNodeSpec(node);
+  const isOfficialSpec = node.kind === "official-spec";
   const orderedMods = sortPinModifiers(result?.appliedModifiers ?? []);
 
   return (
@@ -43,27 +46,54 @@ export function GH2InspectorStrip({
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 pr-4 lg:pr-[320px]">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#141517]/12 bg-white text-[#141517]">
-            <GH2ComponentIcon kind={node.kind} className="h-3.5 w-3.5" />
+            <GH2ComponentIcon
+              kind={node.kind}
+              tab={spec.category}
+              className="h-3.5 w-3.5"
+            />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-xs font-semibold text-[#141517]">
-                {node.label || spec.name}
+          <div className="min-w-0 flex flex-wrap items-center gap-2">
+            <span className="truncate text-xs font-semibold text-[#141517]">
+              {node.label || spec.name}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold ${
+                isOfficialSpec
+                  ? "border border-[#2C3038]/18 bg-white text-[#52555C]"
+                  : "bg-[#059669]/12 text-[#047857]"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isOfficialSpec ? "bg-[#52555C]" : "bg-[#059669]"
+                }`}
+              />
+              <span>
+                {isOfficialSpec ? "Official GH2 Spec Capsule" : "Live 3D Engine"}
               </span>
-              <span className="tabular-mono rounded-full bg-[#059669]/12 px-2 py-0.5 text-[9.5px] font-semibold text-[#047857]">
-                {result?.pearCount ?? 0} Pears · {result?.twigCount ?? 0} Twigs
-              </span>
-            </div>
+            </span>
+            <span className="tabular-mono rounded-full bg-[#141517]/6 px-2 py-0.5 text-[9.5px] font-semibold text-[#52555C]">
+              {result?.pearCount ?? 0} Pears · {result?.twigCount ?? 0} Twigs
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {orderedMods.length > 0 && (
             <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[9.5px] text-[#52555C]">
               <Layers className="h-3 w-3 text-[#059669]" />
               {orderedMods.map((m) => m.shortTag).join(" → ")}
             </span>
           )}
+          <button
+            type="button"
+            onClick={onOpenDocHelp}
+            aria-label="Open component official documentation"
+            className="inline-flex items-center gap-1 rounded-full border border-[#141517]/14 bg-white px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#141517] hover:border-[#059669] hover:text-[#047857]"
+          >
+            <HelpCircle className="h-3 w-3 text-[#059669]" />
+            <span>? Doc</span>
+          </button>
           <button
             type="button"
             onClick={onToggleCollapse}

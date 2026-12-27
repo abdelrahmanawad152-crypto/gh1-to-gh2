@@ -182,6 +182,14 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
   const prevDepartedRef = useRef<boolean>(standalone);
   const prevBeatRef = useRef<BeatId>(activeBeat);
   const posRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const lastElRef = useRef<HTMLDivElement | null>(null);
+  const lastAppliedRef = useRef<{
+    x: number;
+    y: number;
+    offPointer: boolean;
+    offVisual: boolean;
+    init: boolean;
+  }>({ x: 0, y: 0, offPointer: false, offVisual: false, init: false });
   const flightRafRef = useRef<number>(0);
   const moodResetTimerRef = useRef<number>(0);
 
@@ -210,15 +218,41 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
 
   const applySpritePosition = useCallback((x: number, y: number) => {
     posRef.current = { x, y };
-    if (spriteBoxRef.current) {
-      spriteBoxRef.current.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      if (typeof window !== "undefined") {
-        const offPointer = y > window.innerHeight + 32 || y < -72;
-        const offVisual = y > window.innerHeight + 64 || y < -96;
-        spriteBoxRef.current.style.pointerEvents = offPointer ? "none" : "auto";
-        spriteBoxRef.current.style.opacity = offVisual ? "0" : "1";
+    const el = spriteBoxRef.current;
+    if (!el) return;
+
+    const elChanged = lastElRef.current !== el;
+    if (elChanged) {
+      lastElRef.current = el;
+    }
+
+    const last = lastAppliedRef.current;
+    const posMoved =
+      !last.init ||
+      elChanged ||
+      Math.abs(x - last.x) >= 0.25 ||
+      Math.abs(y - last.y) >= 0.25;
+
+    if (posMoved) {
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      last.x = x;
+      last.y = y;
+    }
+
+    if (typeof window !== "undefined") {
+      const offPointer = y > window.innerHeight + 32 || y < -72;
+      const offVisual = y > window.innerHeight + 64 || y < -96;
+      if (!last.init || elChanged || offPointer !== last.offPointer) {
+        el.style.pointerEvents = offPointer ? "none" : "auto";
+        last.offPointer = offPointer;
+      }
+      if (!last.init || elChanged || offVisual !== last.offVisual) {
+        el.style.opacity = offVisual ? "0" : "1";
+        last.offVisual = offVisual;
       }
     }
+
+    last.init = true;
   }, []);
 
   const runParabolicFlight = useCallback(
@@ -429,14 +463,15 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     };
 
     syncPos();
-    const unsubScroll = subscribeScroll ? subscribeScroll(syncPos) : undefined;
-    if (!subscribeScroll) {
+    const unsubScroll =
+      !hasDepartedHero && subscribeScroll ? subscribeScroll(syncPos) : undefined;
+    if (!hasDepartedHero && !subscribeScroll) {
       window.addEventListener("scroll", syncPos, { passive: true });
     }
     window.addEventListener("resize", syncPos, { passive: true });
     return () => {
       unsubScroll?.();
-      if (!subscribeScroll) {
+      if (!hasDepartedHero && !subscribeScroll) {
         window.removeEventListener("scroll", syncPos);
       }
       window.removeEventListener("resize", syncPos);

@@ -713,7 +713,7 @@ export const RhinoDaylightViewport = forwardRef<
 
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      const dampAlpha = reducedMotionRef.current ? 0.35 : 1 - Math.exp(-8 * dt);
+      const dampAlpha = reducedMotionRef.current ? 0.35 : 1 - Math.exp(-6.5 * dt);
 
       const snapshot = scrollMetricsPtrRef.current?.current;
       const isChoreographed = choreographedRef.current && Boolean(snapshot);

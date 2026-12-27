@@ -62,12 +62,6 @@ html[data-glass-density="tinted"] {
     scroll-behavior: auto !important;
   }
 
-  html.lenis,
-  html.lenis body {
-    height: auto;
-    scroll-behavior: auto !important;
-  }
-
   body {
     background-color: var(--bg-alabaster);
     color: var(--ink-primary);
@@ -122,9 +116,44 @@ html[data-glass-density="tinted"] {
   transition:
     background-color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
     border-color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
-    box-shadow 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
     transform 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
     color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.journey-glass-card {
+  position: relative;
+  border-radius: 26px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.06) 42%,
+      rgba(244, 243, 238, 0) 100%
+    ),
+    var(--lg-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--lg-specular-rim);
+  box-shadow: var(--lg-inner-shadow), var(--lg-shadow);
+  contain: layout paint;
+  transform: translateZ(0);
+}
+
+.journey-glass-card button {
+  transition-property: color, background-color, border-color, transform, opacity;
+}
+
+.journey-card-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 420ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 420ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.journey-card-reveal[data-revealed="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .tactile-control {
@@ -206,7 +235,6 @@ html[data-glass-density="tinted"] {
     linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  filter: url(#liquid-glass-refract);
   pointer-events: none;
 }
 
@@ -320,13 +348,10 @@ html[data-glass-density="tinted"] {
   .liquid-glass-pill,
   .liquid-glass-drawer,
   .liquid-glass-perch,
-  .liquid-glass-panel {
+  .liquid-glass-panel,
+  .journey-glass-card {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-  }
-
-  .liquid-glass-refract-ring::before {
-    filter: none;
   }
 
   .liquid-glass-drawer.hopper-sheet-shell {
@@ -386,11 +411,18 @@ html[data-glass-density="tinted"] {
     animation: none !important;
   }
 
+  .journey-card-reveal {
+    opacity: 1 !important;
+    transform: translateZ(0) !important;
+    transition: none !important;
+  }
+
   .liquid-glass,
   .liquid-glass-pill,
   .liquid-glass-drawer,
   .liquid-glass-perch,
   .liquid-glass-panel,
+  .journey-glass-card,
   .tactile-control,
   .hopper-flip-inner,
   button,

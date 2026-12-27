@@ -2,8 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Compass, Hash, Tag } from "lucide-react";
-import { plateauEase, useJourneyScroll } from "./JourneyScrollContext";
-import { updatePointerSheen } from "@/lib/gh2-search-client";
+import { smoothstep, useJourneyScroll } from "./JourneyScrollContext";
 import { ConceptHeader } from "./ConceptVisualPrimitives";
 
 export function Chapter1MetaDiagram() {
@@ -13,13 +12,50 @@ export function Chapter1MetaDiagram() {
   const [manualAngle, setManualAngle] = useState<number | null>(null);
   const [overrideMode, setOverrideMode] = useState<"strong" | "weak">("strong");
 
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const manualAngleRef = useRef<number | null>(null);
+  const lastDegRef = useRef<number>(-1);
   const louverGroupRef = useRef<SVGGElement | null>(null);
   const coordReadoutRef = useRef<SVGTextElement | null>(null);
   const rotateLabelRef = useRef<HTMLSpanElement | null>(null);
   const sliderRef = useRef<HTMLInputElement | null>(null);
 
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+
+    const reveal = () => {
+      el.dataset.revealed = "true";
+    };
+
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.96) {
+      reveal();
+      return;
+    }
+
+    if (typeof IntersectionObserver === "undefined") {
+      reveal();
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          reveal();
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const applyAngleToDom = useCallback((deg: number) => {
+    if (deg === lastDegRef.current) return;
+    lastDegRef.current = deg;
+
     const rad = (deg * Math.PI) / 180;
     const nx = Math.sin(rad);
     const ny = -Math.cos(rad);
@@ -44,7 +80,7 @@ export function Chapter1MetaDiagram() {
       applyAngleToDom(manualAngle);
     } else {
       const snap = getScrollMetrics();
-      const scrollP = plateauEase(snap.beatProgress["ch1-meta"] ?? 0, 0.08, 0.56);
+      const scrollP = smoothstep(0.05, 0.85, snap.beatProgress["ch1-meta"] ?? 0);
       applyAngleToDom(Math.round(scrollP * 52));
     }
   }, [applyAngleToDom, getScrollMetrics, manualAngle]);
@@ -52,7 +88,7 @@ export function Chapter1MetaDiagram() {
   useEffect(() => {
     return subscribeScroll((snap) => {
       if (manualAngleRef.current !== null) return;
-      const scrollP = plateauEase(snap.beatProgress["ch1-meta"] ?? 0, 0.08, 0.56);
+      const scrollP = smoothstep(0.05, 0.85, snap.beatProgress["ch1-meta"] ?? 0);
       applyAngleToDom(Math.round(scrollP * 52));
     });
   }, [applyAngleToDom, subscribeScroll]);
@@ -65,64 +101,69 @@ export function Chapter1MetaDiagram() {
     <section
       ref={(el) => registerBeat("ch1-meta", el)}
       aria-labelledby="beat-meta-heading"
-      className="relative h-auto lg:h-[180vh]"
+      className="relative bg-transparent px-4 sm:px-6 py-14 md:py-24 lg:py-28 md:px-12"
     >
-      <div className="relative lg:sticky lg:top-0 flex lg:min-h-screen flex-col justify-center px-4 sm:px-6 py-8 md:py-14 lg:py-16 md:px-12 bg-transparent">
-        <div
-          onPointerMove={updatePointerSheen}
-          className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-5xl p-4 md:p-6 space-y-4"
-        >
-          <ConceptHeader
-            size="lg"
-            icon={<Hash className="h-3.5 w-3.5" />}
-            tag="01.2 · Transformable Meta"
-            title={
-              <>
-                Meta Data &amp; <span className="font-mono text-[#059669]">#</span> Keys
-              </>
-            }
-            titleId="beat-meta-heading"
-            subtitle="Append # so geometry transforms automatically update attached vectors and planes."
-            equation={{
-              gh1: "Static Keys",
-              gh2: "Axis.Normal#",
-              gh1Icon: <Tag className="h-3 w-3" />,
-              gh2Icon: <Compass className="h-3 w-3" />,
-            }}
-            askQuestion="Why does # at the end of a GH2 metadata key matter, and how do Strong vs Weak Meta Data Modifiers differ?"
-            onAsk={openAskHopper}
-            rightSlot={
-              <div className="flex items-center gap-2.5">
-                <label className="flex items-center gap-2 text-xs text-[#52555C]">
-                  <span ref={rotateLabelRef} className="tabular-mono">
-                    Rotate 0°
-                  </span>
-                  <input
-                    ref={sliderRef}
-                    type="range"
-                    min={0}
-                    max={85}
-                    defaultValue={0}
-                    onChange={(e) => setManualAngle(Number(e.target.value))}
-                    className="accent-[#059669] w-24"
-                  />
-                </label>
-                {manualAngle !== null && (
-                  <button
-                    type="button"
-                    onClick={() => setManualAngle(null)}
-                    className="tabular-mono text-[10px] underline text-[#059669]"
-                  >
-                    Sync Scroll
-                  </button>
-                )}
+      <div
+        ref={cardRef}
+        className="journey-glass-card journey-card-reveal mx-auto w-full max-w-5xl p-4 md:p-6 space-y-4"
+      >
+        <ConceptHeader
+          size="lg"
+          icon={<Hash className="h-3.5 w-3.5" />}
+          tag="01.2 · Transformable Meta"
+          title={
+            <>
+              Meta Data &amp; <span className="font-mono text-[#059669]">#</span> Keys
+            </>
+          }
+          titleId="beat-meta-heading"
+          subtitle="Append # so geometry transforms automatically update attached vectors and planes."
+          equation={{
+            gh1: "Static Keys",
+            gh2: "Axis.Normal#",
+            gh1Icon: <Tag className="h-3 w-3" />,
+            gh2Icon: <Compass className="h-3 w-3" />,
+          }}
+          askQuestion="Why does # at the end of a GH2 metadata key matter, and how do Strong vs Weak Meta Data Modifiers differ?"
+          onAsk={openAskHopper}
+          rightSlot={
+            <div className="flex items-center gap-2.5">
+              <label className="flex items-center gap-2 text-xs text-[#52555C]">
+                <span ref={rotateLabelRef} className="tabular-mono min-w-[74px]">
+                  Rotate 0°
+                </span>
+                <input
+                  ref={sliderRef}
+                  type="range"
+                  min={0}
+                  max={85}
+                  defaultValue={0}
+                  onChange={(e) => setManualAngle(Number(e.target.value))}
+                  className="accent-[#059669] w-24"
+                />
+              </label>
+              <div className="min-w-[68px] text-right">
+                <button
+                  type="button"
+                  onClick={() => setManualAngle(null)}
+                  tabIndex={manualAngle !== null ? 0 : -1}
+                  aria-hidden={manualAngle === null}
+                  className={`tabular-mono text-[10px] underline text-[#059669] whitespace-nowrap transition-opacity ${
+                    manualAngle !== null
+                      ? "opacity-100"
+                      : "opacity-0 pointer-events-none"
+                  }`}
+                >
+                  Sync Scroll
+                </button>
               </div>
-            }
-          />
+            </div>
+          }
+        />
 
-          <div className="grid gap-5 lg:grid-cols-[1.22fr_0.98fr] lg:items-start">
-            {/* Interactive # Transformable Vector SVG + Flow Strip */}
-            <div className="min-w-0 space-y-3">
+        <div className="grid gap-5 lg:grid-cols-[1.22fr_0.98fr] lg:items-start">
+          {/* Interactive # Transformable Vector SVG + Flow Strip */}
+          <div className="min-w-0 min-h-[210px] space-y-3">
               <svg
                 viewBox="0 0 540 250"
                 width={540}
@@ -220,7 +261,7 @@ export function Chapter1MetaDiagram() {
             </div>
 
             {/* Right: Key Syntax Badges + Strong/Weak Override Table */}
-            <div className="min-w-0 space-y-4 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5 border-[#141517]/15">
+            <div className="min-w-0 min-h-[296px] space-y-4 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5 border-[#141517]/15">
               <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px]">
                 <span className="rounded-full border border-[#059669]/30 bg-[#059669]/10 px-2.5 py-0.5 text-[#047857]">
                   ✓ Word.Casing
@@ -267,7 +308,9 @@ export function Chapter1MetaDiagram() {
                 {/* Interactive Strong vs. Weak Meta Modifier Mini-Diagram */}
                 <svg
                   viewBox="0 0 320 74"
-                  className="w-full rounded-xl border border-[#141517]/12 bg-white/45"
+                  width={320}
+                  height={74}
+                  className="aspect-[320/74] h-auto w-full rounded-xl border border-[#141517]/12 bg-white/45"
                   aria-label="Strong vs Weak Meta Data modifier behavior on existing and missing Pear keys"
                 >
                   {/* Incoming Pear */}
@@ -339,7 +382,7 @@ export function Chapter1MetaDiagram() {
                   </div>
                 </div>
 
-                <div className="inline-flex w-full items-center justify-center rounded-full border border-[#141517]/10 bg-white/55 px-3 py-1 font-mono text-[10.5px] font-medium text-[#52555C]">
+                <div className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-full border border-[#141517]/10 bg-white/55 px-3 py-1 font-mono text-[10.5px] font-medium text-[#52555C]">
                   {overrideMode === "strong"
                     ? "Overwrites existing keys"
                     : "Fills missing keys only"}
@@ -347,7 +390,6 @@ export function Chapter1MetaDiagram() {
               </div>
             </div>
           </div>
-        </div>
       </div>
     </section>
   );

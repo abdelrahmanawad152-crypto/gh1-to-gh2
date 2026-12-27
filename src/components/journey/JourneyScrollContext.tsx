@@ -9,8 +9,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { usePathname } from "next/navigation";
-import Lenis from "lenis";
 import {
   DEFAULT_PAVILION_PARAMS,
   DISPLAY_RULE_PRESETS,
@@ -277,10 +275,10 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
     viewportPaused: false,
   });
 
-  const pathname = usePathname();
   const activeBeatRef = useRef<BeatId>("ch0-hero");
   const hasDepartedRef = useRef(false);
   const departOverrideUntilRef = useRef<number>(0);
+  const lastScrollPStrRef = useRef<string>("");
 
   // Continuous scroll telemetry in mutable ref (zero per-frame React re-renders)
   const scrollMetricsRef = useRef<ScrollMetricsSnapshot>({
@@ -294,7 +292,6 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
   const welcomePerchRef = useRef<HTMLDivElement | null>(null);
   const getWelcomePerchEl = useCallback(() => welcomePerchRef.current, []);
   const beatElementsRef = useRef<Map<BeatId, HTMLElement>>(new Map());
-  const lenisRef = useRef<Lenis | null>(null);
   const sharedViewportRef = useRef<RhinoViewportHandle | null>(null);
 
   const getScrollMetrics = useCallback(() => scrollMetricsRef.current, []);
@@ -373,22 +370,30 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       document.documentElement.scrollHeight - vh
     );
     const nextScrollProgress = clamp01(y / maxScroll);
-    const triggerLine = vh * 0.4;
+    const triggerLine = vh * 0.42;
+    const hysteresis = Math.round(Math.max(36, vh * 0.05));
 
-    let nextActive: BeatId = "ch0-hero";
+    const rects = new Map<BeatId, DOMRect>();
+    for (const id of BEAT_ORDER) {
+      const el = beatElementsRef.current.get(id);
+      if (el) {
+        rects.set(id, el.getBoundingClientRect());
+      }
+    }
+
     const metrics = scrollMetricsRef.current;
 
     for (const id of BEAT_ORDER) {
       const el = beatElementsRef.current.get(id);
-      if (!el) continue;
-      const rect = el.getBoundingClientRect();
-
-      if (rect.top <= triggerLine) {
-        nextActive = id;
-      }
+      const rect = rects.get(id);
+      if (!el || !rect) continue;
 
       if (id === "ch0-hero") {
         metrics.beatProgress[id] = clamp01(y / Math.max(1, el.offsetHeight * 0.65));
+      } else if (id === "ch1-pears" || id === "ch1-meta") {
+        metrics.beatProgress[id] = clamp01(
+          (vh * 0.85 - rect.top) / Math.max(1, rect.height + vh * 0.35)
+        );
       } else if (id === "ch3-interface") {
         metrics.beatProgress[id] = clamp01(
           (vh * 0.65 - rect.top) / Math.max(1, rect.height)
@@ -407,14 +412,58 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       }
     }
 
+    let nextActive: BeatId = activeBeatRef.current;
+    if (y <= 4) {
+      nextActive = "ch0-hero";
+    } else {
+      let rawIdx = 0;
+      for (let i = 0; i < BEAT_ORDER.length; i++) {
+        const r = rects.get(BEAT_ORDER[i]);
+        if (r && r.top <= triggerLine) {
+          rawIdx = i;
+        }
+      }
+
+      const prevIdxRaw = BEAT_ORDER.indexOf(activeBeatRef.current);
+      const prevIdx = prevIdxRaw === -1 ? 0 : prevIdxRaw;
+
+      if (rawIdx > prevIdx) {
+        if (nextScrollProgress >= 0.995) {
+          nextActive = BEAT_ORDER[rawIdx];
+        } else {
+          for (let i = rawIdx; i > prevIdx; i--) {
+            const r = rects.get(BEAT_ORDER[i]);
+            if (r && r.top <= triggerLine - hysteresis) {
+              nextActive = BEAT_ORDER[i];
+              break;
+            }
+          }
+        }
+      } else if (rawIdx < prevIdx) {
+        const curRect = rects.get(activeBeatRef.current);
+        if (!curRect || curRect.top >= triggerLine + hysteresis) {
+          let retreated: BeatId = BEAT_ORDER[0];
+          for (let i = prevIdx - 1; i >= 0; i--) {
+            const r = rects.get(BEAT_ORDER[i]);
+            if (r && r.top <= triggerLine + hysteresis) {
+              retreated = BEAT_ORDER[i];
+              break;
+            }
+          }
+          nextActive = retreated;
+        }
+      }
+    }
+
     metrics.scrollY = y;
     metrics.scrollProgress = nextScrollProgress;
     metrics.activeBeat = nextActive;
 
-    document.documentElement.style.setProperty(
-      "--scroll-p",
-      nextScrollProgress.toFixed(5)
-    );
+    const formattedP = nextScrollProgress.toFixed(5);
+    if (formattedP !== lastScrollPStrRef.current) {
+      lastScrollPStrRef.current = formattedP;
+      document.documentElement.style.setProperty("--scroll-p", formattedP);
+    }
 
     if (nextActive !== activeBeatRef.current) {
       activeBeatRef.current = nextActive;
@@ -426,16 +475,22 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
     if (now < departOverrideUntilRef.current) {
       nextDeparted = true;
     } else {
-      const ch0El = beatElementsRef.current.get("ch0-hero");
+      const ch0Rect = rects.get("ch0-hero");
       const perchEl = welcomePerchRef.current;
-      if (ch0El && perchEl) {
-        const ch0Rect = ch0El.getBoundingClientRect();
-        const perchRect = perchEl.getBoundingClientRect();
-        nextDeparted = ch0Rect.bottom <= vh * 0.58 || perchRect.top <= 88;
-      } else if (ch0El) {
-        nextDeparted = ch0El.getBoundingClientRect().bottom <= vh * 0.58;
+      const perchRect = perchEl ? perchEl.getBoundingClientRect() : null;
+      if (!hasDepartedRef.current) {
+        if (ch0Rect && perchRect) {
+          nextDeparted = ch0Rect.bottom <= vh * 0.56 || perchRect.top <= 84;
+        } else if (ch0Rect) {
+          nextDeparted = ch0Rect.bottom <= vh * 0.56;
+        } else {
+          nextDeparted = y > 180;
+        }
       } else {
-        nextDeparted = y > 180;
+        const shouldReturn = ch0Rect
+          ? ch0Rect.bottom >= vh * 0.64 && (!perchRect || perchRect.top >= 120)
+          : y < 140;
+        nextDeparted = !shouldReturn;
       }
     }
     if (nextDeparted !== hasDepartedRef.current) {
@@ -475,11 +530,16 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       if (!beatEl) return;
       if (target === "ch0-hero") {
         offsetTop = 0;
-      } else if (isCompact || target === "ch3-interface") {
+      } else if (
+        isCompact ||
+        target === "ch1-pears" ||
+        target === "ch1-meta" ||
+        target === "ch3-interface"
+      ) {
         offsetTop =
           beatEl.getBoundingClientRect().top +
           window.scrollY -
-          (isCompact ? 64 : 56);
+          (isCompact ? 64 : 72);
       } else if (target === "ch2-optics") {
         const travel = Math.max(0, beatEl.offsetHeight - window.innerHeight);
         offsetTop = beatEl.getBoundingClientRect().top + window.scrollY + travel * 0.34;
@@ -501,14 +561,10 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       }
     }
 
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(offsetTop, { duration: 1.15 });
-    } else {
-      window.scrollTo({
-        top: Math.max(0, offsetTop),
-        behavior: prefersReduced ? "auto" : "smooth",
-      });
-    }
+    window.scrollTo({
+      top: Math.max(0, offsetTop),
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
   }, []);
 
   const openAskHopper = useCallback((presetQuestion?: string) => {
@@ -533,69 +589,15 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
   }, []);
 
   useEffect(() => {
-    const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const desktopFineQuery = window.matchMedia("(pointer: fine) and (min-width: 1024px)");
+    document.documentElement.classList.remove(
+      "lenis",
+      "lenis-smooth",
+      "lenis-stopped",
+      "lenis-scrolling"
+    );
 
-    let rafId = 0;
     let scrollRafId = 0;
-    let lenis: Lenis | null = null;
-
-    const shouldUseLenis = () =>
-      pathname === "/" && !reducedQuery.matches && desktopFineQuery.matches;
-
-    const destroyLenis = () => {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-      if (lenis) {
-        lenis.destroy();
-        lenis = null;
-        lenisRef.current = null;
-      }
-      document.documentElement.classList.remove(
-        "lenis",
-        "lenis-smooth",
-        "lenis-stopped",
-        "lenis-scrolling"
-      );
-    };
-
-    const raf = (time: number) => {
-      if (!lenis || document.hidden) {
-        rafId = 0;
-        return;
-      }
-      lenis.raf(time);
-      rafId = window.requestAnimationFrame(raf);
-    };
-
-    const syncLenis = () => {
-      if (shouldUseLenis()) {
-        if (!lenis) {
-          lenis = new Lenis({
-            lerp: 0.1,
-            smoothWheel: true,
-            syncTouch: false,
-            wheelMultiplier: 0.95,
-          });
-          lenisRef.current = lenis;
-          lenis.on("scroll", updateScrollMetrics);
-        }
-        if (document.hidden) {
-          if (rafId) {
-            window.cancelAnimationFrame(rafId);
-            rafId = 0;
-          }
-        } else if (!rafId) {
-          rafId = window.requestAnimationFrame(raf);
-        }
-      } else {
-        destroyLenis();
-      }
-    };
-
-    syncLenis();
+    let resizeRafId = 0;
 
     const onScroll = () => {
       if (scrollRafId) return;
@@ -605,8 +607,11 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       });
     };
     const onResize = () => {
-      syncLenis();
-      updateScrollMetrics();
+      if (resizeRafId) return;
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = 0;
+        updateScrollMetrics();
+      });
     };
     const onScrollToEvent = (e: Event) => {
       const custom = e as CustomEvent<{ target?: string }>;
@@ -619,9 +624,6 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       openAskHopper(custom.detail?.question);
     };
 
-    reducedQuery.addEventListener("change", syncLenis);
-    desktopFineQuery.addEventListener("change", syncLenis);
-    document.addEventListener("visibilitychange", syncLenis);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("gh2:scroll-to", onScrollToEvent);
@@ -632,17 +634,15 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
     return () => {
       window.cancelAnimationFrame(initFrame);
       if (scrollRafId) window.cancelAnimationFrame(scrollRafId);
-      destroyLenis();
-      reducedQuery.removeEventListener("change", syncLenis);
-      desktopFineQuery.removeEventListener("change", syncLenis);
-      document.removeEventListener("visibilitychange", syncLenis);
+      if (resizeRafId) window.cancelAnimationFrame(resizeRafId);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("gh2:scroll-to", onScrollToEvent);
       window.removeEventListener("gh2:ask-hopper", onAskHopperEvent);
+      lastScrollPStrRef.current = "";
       document.documentElement.style.removeProperty("--scroll-p");
     };
-  }, [openAskHopper, pathname, scrollToTarget, updateScrollMetrics]);
+  }, [openAskHopper, scrollToTarget, updateScrollMetrics]);
 
   const contextValue = useMemo<JourneyScrollContextValue>(
     () => ({

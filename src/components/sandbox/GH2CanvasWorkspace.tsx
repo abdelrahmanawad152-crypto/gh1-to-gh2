@@ -922,19 +922,21 @@ export function GH2CanvasWorkspace({
 
     const contentW = Math.max(240, maxX - minX);
     const contentH = Math.max(180, maxY - minY);
-    const padX = 36;
-    const padY = 32;
-    const scaleX = (rect.width - padX * 2) / contentW;
+    const padLeft = 36;
+    const padRight = 64;
+    const padY = 36;
+    const scaleX = (rect.width - padLeft - padRight) / contentW;
     const scaleY = (rect.height - padY * 2) / contentH;
     const nextZoom = Math.max(
-      0.48,
-      Math.min(1.12, Number(Math.min(scaleX, scaleY).toFixed(2)))
+      0.45,
+      Math.min(1.06, Number(Math.min(scaleX, scaleY).toFixed(2)))
     );
 
+    const extraX = Math.max(0, rect.width - padLeft - padRight - contentW * nextZoom);
     const extraY = Math.max(0, (rect.height - contentH * nextZoom) * 0.5 - padY);
     setZoom(nextZoom);
     setPan({
-      x: Math.round(padX - minX * nextZoom),
+      x: Math.round(padLeft + extraX * 0.35 - minX * nextZoom),
       y: Math.round(padY + extraY * 0.35 - minY * nextZoom),
     });
   }, []);

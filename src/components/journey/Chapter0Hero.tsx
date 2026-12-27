@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { clamp01, smoothstep, useJourneyScroll, type BeatId } from "./JourneyScrollContext";
 import { updatePointerSheen } from "@/lib/gh2-search-client";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 const GH1_PROMISE_ITEMS = [
   { label: "Parallel Trees", Icon: GitFork },
@@ -95,6 +96,12 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
 
   const [boopReaction, setBoopReaction] = useState<string | null>(null);
   const [trickFlipped, setTrickFlipped] = useState(false);
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const isMobileRef = useRef(isMobile);
+
+  useEffect(() => {
+    isMobileRef.current = isMobile;
+  }, [isMobile]);
 
   const boopCountRef = useRef(0);
   const boopClearTimerRef = useRef<number>(0);
@@ -205,10 +212,11 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
     }
 
     if (stateLabelRef.current) {
+      const promptVerb = isMobileRef.current ? "TAP" : "HOVER";
       stateLabelRef.current.textContent =
         t > 0.5
           ? "GH2 · ATOMIC PARADIGM"
-          : "GH1 · WIRE CLUSTER (HOVER OR SCROLL TO UNTANGLE)";
+          : `GH1 · WIRE CLUSTER (${promptVerb} OR SCROLL TO UNTANGLE)`;
       stateLabelRef.current.setAttribute("fill", t > 0.5 ? "#047857" : "#B45309");
     }
   }, []);
@@ -245,6 +253,10 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
 
     untangleRafRef.current = window.requestAnimationFrame(step);
   }, [applyUntangleSvg]);
+
+  useEffect(() => {
+    applyUntangleSvg(currentUntangleRef.current);
+  }, [applyUntangleSvg, isMobile]);
 
   useEffect(() => {
     applyUntangleSvg(0);
@@ -336,14 +348,10 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
         id="beat-0a-hook"
         className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 sm:px-6 pt-20 md:pt-24 pb-12 md:pb-16 md:px-12"
       >
-        {/* Subtle airy radial daylight mist for sharp headline legibility without blocking the 3D pavilion */}
+        {/* Soft borderless radial daylight backdrop scrim behind Beat 0A */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto h-[520px] max-w-4xl -translate-y-1/2 rounded-full"
-          style={{
-            background:
-              "radial-gradient(closest-side, rgba(244,243,238,0.78) 0%, rgba(244,243,238,0.34) 58%, rgba(244,243,238,0) 100%)",
-          }}
+          className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto h-[600px] w-full max-w-5xl -translate-y-1/2 bg-[radial-gradient(ellipse_at_center,rgba(244,243,238,0.96)_0%,rgba(244,243,238,0.82)_54%,rgba(244,243,238,0)_82%)] md:bg-[radial-gradient(ellipse_at_center,rgba(244,243,238,0.92)_0%,rgba(244,243,238,0.72)_52%,rgba(244,243,238,0)_80%)]"
         />
 
         {/* Delicate architectural drafting arcs flanking the open hero */}
@@ -391,7 +399,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
             id="hero-heading"
             className="text-[clamp(2rem,6vw,4.55rem)] font-semibold leading-[1.03] tracking-[-0.038em] text-[#141517]"
           >
-            <span className="block">You mastered Grasshopper 1.</span>
+            <span className="block">{"You mastered Grasshopper\u00A01."}</span>
             <span className="mt-1 block bg-gradient-to-r from-[#047857] via-[#059669] to-[#10B981] bg-clip-text text-transparent">
               Then Rhino 9 changed the rules.
             </span>
@@ -422,7 +430,9 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
                 letterSpacing="0.14em"
                 fill="#B45309"
               >
-                GH1 · WIRE CLUSTER (HOVER OR SCROLL TO UNTANGLE)
+                {isMobile
+                  ? "GH1 · WIRE CLUSTER (TAP OR SCROLL TO UNTANGLE)"
+                  : "GH1 · WIRE CLUSTER (HOVER OR SCROLL TO UNTANGLE)"}
               </text>
 
               {/* Flanking subtle arcs */}

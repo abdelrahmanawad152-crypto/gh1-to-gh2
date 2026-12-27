@@ -280,12 +280,12 @@ export function GH2TopRibbon({
       {/* Desktop Authentic 11-Tab GH2 Ribbon + Clickable Subcategory Tray (>= 1024px) */}
       <div className="hidden lg:block">
         {/* Row 2: 11 GH2 Ribbon Tabs */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#141517]/8 px-3 py-1">
+        <div className="flex items-center justify-between gap-1.5 border-b border-[#141517]/8 px-3 py-1">
           <div
             role="tablist"
             aria-label="Grasshopper 2 ribbon tabs"
             data-lenis-prevent
-            className="flex flex-1 items-center gap-0.5 overflow-x-auto no-scrollbar rounded-lg bg-[#EAE8E1]/65 p-0.5"
+            className="scroll-fade-right flex flex-1 min-w-0 items-center gap-px overflow-x-auto no-scrollbar rounded-lg bg-[#EAE8E1]/65 p-0.5 pr-6"
           >
             {GH2_RIBBON_TABS.map(({ tab }) => {
               const isActive = tab === activeTab;
@@ -298,7 +298,7 @@ export function GH2TopRibbon({
                   onClick={() => {
                     onSelectTab(tab);
                   }}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10.5px] font-semibold whitespace-nowrap transition-colors ${
                     isActive
                       ? "bg-white text-[#141517] shadow-2xs"
                       : "text-[#52555C] hover:text-[#141517]"
@@ -315,14 +315,15 @@ export function GH2TopRibbon({
             type="button"
             onClick={() => setTrayExpanded((v) => !v)}
             title="Expand full component tray for this tab"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-mono text-[10px] font-semibold transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-1 font-mono text-[10px] font-semibold transition-colors ${
               trayExpanded
                 ? "border-[#059669] bg-[#059669]/12 text-[#047857]"
                 : "border-[#141517]/12 bg-white text-[#52555C] hover:text-[#141517]"
             }`}
           >
             <Grid className="h-3 w-3" />
-            <span>{trayExpanded ? "Hide Tray" : `Tray (${filteredTabSpecs.length + activeTabDef.kinds.length})`}</span>
+            <span className="hidden xl:inline">{trayExpanded ? "Hide Tray" : `Tray (${filteredTabSpecs.length + activeTabDef.kinds.length})`}</span>
+            <span className="xl:hidden">{trayExpanded ? "Hide" : filteredTabSpecs.length + activeTabDef.kinds.length}</span>
           </button>
         </div>
 
@@ -364,7 +365,7 @@ export function GH2TopRibbon({
             className={
               trayExpanded
                 ? "max-h-[172px] overflow-y-auto flex flex-wrap gap-1.5 pt-0.5 pb-1"
-                : "flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+                : "scroll-fade-right flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-6"
             }
           >
             {/* 1. Real Executable Live Sandbox Nodes FIRST */}

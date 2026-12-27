@@ -127,28 +127,31 @@ export default function OpenGraphImage() {
 
             <div
               style={{
-                display: "flex",
+                display: "block",
                 fontSize: "34px",
                 fontWeight: 700,
-                letterSpacing: "-0.03em",
+                letterSpacing: "-0.015em",
+                wordSpacing: "0px",
                 lineHeight: 1.16,
                 color: "#141517",
               }}
             >
-              The Rhino 9 Grasshopper 2 Companion
+              {"The Rhino 9 Grasshopper 2 Companion"}
             </div>
 
             <div
               style={{
-                display: "flex",
+                display: "block",
                 fontSize: "20px",
                 fontWeight: 500,
+                letterSpacing: "-0.005em",
+                wordSpacing: "0px",
                 lineHeight: 1.45,
                 color: "#52555C",
                 maxWidth: "600px",
               }}
             >
-              Scroll-driven 3D pavilion, interactive GH2 sandbox with 1,431 specs, 32-shift Rosetta Stone, and Hopper AI tutor.
+              {"Scroll-driven 3D pavilion, interactive GH2 sandbox with 1,431 specs, 32-shift Rosetta Stone, and Hopper AI tutor."}
             </div>
           </div>
 

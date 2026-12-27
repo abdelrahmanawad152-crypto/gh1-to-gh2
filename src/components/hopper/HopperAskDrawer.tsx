@@ -817,7 +817,7 @@ export function HopperAskDrawer({
           {/* Chapter-aware suggested pills */}
           <div
             data-lenis-prevent
-            className="flex gap-1.5 overflow-x-auto no-scrollbar border-t border-[#141517]/10 px-3.5 py-2"
+            className="scroll-fade-right flex gap-1.5 overflow-x-auto no-scrollbar border-t border-[#141517]/10 pl-3.5 pr-7 py-2"
           >
             {suggestions.map((q) => (
               <button

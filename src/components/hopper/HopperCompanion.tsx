@@ -147,6 +147,8 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     : pathname.startsWith("/sandbox")
     ? "ch5-sandbox"
     : "ch0-hero";
+  const isHomeRoute = pathname === "/";
+  const drawerOpen = journey ? journey.askDrawerOpen : standaloneDrawerOpen;
   const hasDepartedHero = journey ? journey.hasDepartedHero : true;
   const hopperScrollMode = journey ? journey.hopperScrollMode : "iconography";
   const hopperNapping = journey ? journey.hopperNapping : standaloneNap;
@@ -566,8 +568,8 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
       <div className="hidden md:block">
         <HopperSplashCanvas ref={splashRef} />
 
-        {hasDepartedHero && (
-          <div className="fixed bottom-5 right-24 z-40 flex flex-col items-end gap-2">
+        {hasDepartedHero && !drawerOpen && (
+          <div className="group/pill fixed bottom-5 right-24 z-40 flex flex-col items-end gap-2">
             {hopperScrollMode === "tutor-hints" && journey && (
               <button
                 type="button"
@@ -594,24 +596,38 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
                 title="Let Hopper nap (Zzz)"
                 aria-label="Toggle Hopper nap mode"
                 onPointerMove={updatePointerSheen}
-                className="liquid-glass-pill liquid-glass-sheen flex h-8 items-center gap-1 px-2.5 font-mono text-[10px] font-medium text-[#52555C] hover:text-[#141517]"
+                className={`liquid-glass-pill liquid-glass-sheen flex h-8 items-center gap-1 font-mono text-[10px] font-medium text-[#52555C] hover:text-[#141517] transition-all duration-200 ${
+                  isHomeRoute
+                    ? "px-2.5"
+                    : "max-w-0 overflow-hidden px-0 opacity-0 pointer-events-none group-hover/pill:max-w-[56px] group-hover/pill:px-2.5 group-hover/pill:opacity-100 group-hover/pill:pointer-events-auto group-focus-within/pill:max-w-[56px] group-focus-within/pill:px-2.5 group-focus-within/pill:opacity-100 group-focus-within/pill:pointer-events-auto"
+                }`}
               >
                 <span>Zzz</span>
               </button>
 
               <div
                 onPointerMove={updatePointerSheen}
-                className="liquid-glass-pill liquid-glass-sheen flex h-[42px] items-center gap-2 pl-2.5 pr-1.5"
+                className={`liquid-glass-pill liquid-glass-sheen flex h-[42px] items-center transition-all duration-200 ${
+                  isHomeRoute ? "gap-2 pl-2.5 pr-1.5" : "gap-0 px-1.5 group-hover/pill:gap-2 group-hover/pill:pl-2.5 group-hover/pill:pr-1.5 group-focus-within/pill:gap-2 group-focus-within/pill:pl-2.5 group-focus-within/pill:pr-1.5"
+                }`}
               >
-                <BeatIconographySvg beat={activeBeat} />
-                <span className="whitespace-nowrap text-xs font-semibold tracking-tight text-[#141517]">
-                  {journey ? beatMeta.microTag : standaloneTag}
-                </span>
+                <div
+                  className={`flex items-center gap-2 overflow-hidden transition-[max-width,opacity] duration-200 ease-out ${
+                    isHomeRoute
+                      ? "max-w-[260px] opacity-100"
+                      : "max-w-0 opacity-0 group-hover/pill:max-w-[260px] group-hover/pill:opacity-100 group-focus-within/pill:max-w-[260px] group-focus-within/pill:opacity-100"
+                  }`}
+                >
+                  <BeatIconographySvg beat={activeBeat} />
+                  <span className="whitespace-nowrap text-xs font-semibold tracking-tight text-[#141517]">
+                    {journey ? beatMeta.microTag : standaloneTag}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => openAskHopper()}
                   aria-label="Ask Hopper about this section"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#059669]/12 text-[#059669] hover:bg-[#059669] hover:text-white transition-colors"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#059669]/12 text-[#059669] hover:bg-[#059669] hover:text-white transition-colors"
                 >
                   <HelpCircle className="h-3.5 w-3.5" />
                 </button>

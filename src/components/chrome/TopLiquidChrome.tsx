@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, Menu, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Menu, Search, X } from "lucide-react";
 import { useGlassDensity } from "./GlassDensityContext";
 import { updatePointerSheen } from "@/lib/gh2-search-client";
 
@@ -35,9 +35,13 @@ export function TopLiquidChrome({ onOpenSpotlight }: TopLiquidChromeProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen]);
 
-  const handleSkipToSandbox = () => {
+  const isSandboxRoute = pathname.startsWith("/sandbox");
+
+  const handleRightCta = () => {
     setMobileMenuOpen(false);
-    if (pathname === "/") {
+    if (isSandboxRoute) {
+      router.push("/");
+    } else if (pathname === "/") {
       window.dispatchEvent(
         new CustomEvent("gh2:scroll-to", { detail: { target: "#sandbox-portal" } })
       );
@@ -71,7 +75,7 @@ export function TopLiquidChrome({ onOpenSpotlight }: TopLiquidChromeProps) {
               className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#141517]/12 bg-white/90 px-3 text-xs font-medium text-[#141517] hover:border-[#059669]/45 hover:text-[#047857]"
             >
               <Search className="h-4 w-4 text-[#059669]" />
-              <kbd className="tabular-mono text-[10px] font-medium text-[#52555C]">
+              <kbd className="hidden sm:inline tabular-mono text-[10px] font-medium text-[#52555C]">
                 ⌘K
               </kbd>
             </button>
@@ -252,13 +256,23 @@ export function TopLiquidChrome({ onOpenSpotlight }: TopLiquidChromeProps) {
 
             <button
               type="button"
-              onClick={handleSkipToSandbox}
+              onClick={handleRightCta}
               onPointerMove={updatePointerSheen}
               className="liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-1.5 px-3.5 text-xs font-semibold text-[#047857] hover:text-[#065f46] whitespace-nowrap"
             >
-              <span className="hidden lg:inline">Skip to Sandbox</span>
-              <span className="lg:hidden">Sandbox</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              {isSandboxRoute ? (
+                <>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span className="hidden lg:inline">Back to Journey</span>
+                  <span className="lg:hidden">Journey</span>
+                </>
+              ) : (
+                <>
+                  <span className="hidden lg:inline">Skip to Sandbox</span>
+                  <span className="lg:hidden">Sandbox</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </>
+              )}
             </button>
           </div>
         </div>

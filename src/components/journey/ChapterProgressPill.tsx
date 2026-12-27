@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { ChevronUp } from "lucide-react";
 import { BEAT_META, useJourneyScroll, type BeatId } from "./JourneyScrollContext";
 import { updatePointerSheen } from "@/lib/gh2-search-client";
 
@@ -16,26 +17,19 @@ const FULL_BEATS: { id: BeatId; full: string }[] = [
   { id: "ch5-sandbox", full: "05 Sandbox" },
 ];
 
-const TABLET_CHAPTERS: {
-  code: string;
-  target: BeatId;
-  match: (beat: BeatId) => boolean;
-}[] = [
-  { code: "00", target: "ch0-hero", match: (b) => b === "ch0-hero" },
-  { code: "01", target: "ch1-pears", match: (b) => b.startsWith("ch1-") },
-  { code: "02", target: "ch2-optics", match: (b) => b === "ch2-optics" },
-  { code: "03", target: "ch3-interface", match: (b) => b === "ch3-interface" },
-  { code: "04", target: "ch4-bridge", match: (b) => b === "ch4-bridge" },
-  { code: "05", target: "ch5-sandbox", match: (b) => b === "ch5-sandbox" },
-];
-
 export function ChapterProgressPill() {
   const { activeBeat, scrollToTarget, subscribeScroll } = useJourneyScroll();
 
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const containerRef = useRef<HTMLElement | null>(null);
   const hairlineRef = useRef<HTMLDivElement | null>(null);
-  const tabletPctRef = useRef<HTMLSpanElement | null>(null);
-  const desktopPctRef = useRef<HTMLSpanElement | null>(null);
+  const compactPctRef = useRef<HTMLSpanElement | null>(null);
   const lastPctRef = useRef<number>(-1);
+
+  const isMenuOpen = drawerOpen || hoverOpen;
+  const activeBeatLabel =
+    FULL_BEATS.find((b) => b.id === activeBeat)?.full ?? BEAT_META[activeBeat].code;
 
   useEffect(() => {
     return subscribeScroll((snap) => {
@@ -45,11 +39,30 @@ export function ChapterProgressPill() {
       const pct = Math.round(snap.scrollProgress * 100);
       if (pct === lastPctRef.current) return;
       lastPctRef.current = pct;
-      const text = `${pct}%`;
-      if (tabletPctRef.current) tabletPctRef.current.textContent = text;
-      if (desktopPctRef.current) desktopPctRef.current.textContent = text;
+      if (compactPctRef.current) compactPctRef.current.textContent = `${pct}%`;
     });
   }, [subscribeScroll]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!containerRef.current?.contains(e.target as Node | null)) {
+        setDrawerOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDrawerOpen(false);
+        setHoverOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [drawerOpen]);
 
   return (
     <>
@@ -65,72 +78,81 @@ export function ChapterProgressPill() {
         />
       </div>
 
-      {/* Tablet & Desktop Floating Progress Pill (>= 768px) */}
+      {/* Compact Tablet & Desktop Floating Progress Pill (>= 768px) */}
       <aside
+        ref={containerRef}
         aria-label="Chapter scroll progress"
+        onMouseEnter={() => setHoverOpen(true)}
+        onMouseLeave={() => setHoverOpen(false)}
         className="fixed bottom-5 left-6 z-40 hidden md:block"
       >
-        {/* Tablet compact 6-chapter switcher (md .. xl) */}
-        <div
-          onPointerMove={updatePointerSheen}
-          className="flex xl:hidden liquid-glass-pill liquid-glass-sheen items-center gap-1 p-1"
-        >
-          {TABLET_CHAPTERS.map((ch) => {
-            const isActive = ch.match(activeBeat);
-            return (
-              <button
-                key={ch.code}
-                type="button"
-                onClick={() => scrollToTarget(ch.target)}
-                title={BEAT_META[ch.target].label}
-                className={`tabular-mono rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  isActive
-                    ? "bg-[#047857] text-white shadow-xs"
-                    : "text-[#52555C] hover:text-[#141517]"
-                }`}
-              >
-                {ch.code}
-              </button>
-            );
-          })}
-          <span
-            ref={tabletPctRef}
-            className="tabular-mono pl-1 pr-2.5 text-[11px] text-[#52555C]"
-          >
-            0%
-          </span>
-        </div>
+        {/* Expandable Beat Jump Drawer */}
+        {isMenuOpen && (
+          <div className="absolute bottom-full left-0 pb-2">
+            <nav
+              aria-label="Jump to journey beat"
+              onPointerMove={updatePointerSheen}
+              className="liquid-glass-panel liquid-glass-sheen flex min-w-[168px] flex-col gap-0.5 rounded-[20px] p-1.5"
+            >
+              {FULL_BEATS.map((beat) => {
+                const isActive = activeBeat === beat.id;
+                return (
+                  <button
+                    key={beat.id}
+                    type="button"
+                    onClick={() => {
+                      scrollToTarget(beat.id);
+                      setDrawerOpen(false);
+                      setHoverOpen(false);
+                    }}
+                    title={BEAT_META[beat.id].label}
+                    className={`flex items-center justify-between gap-3 rounded-full px-3 py-1.5 text-left text-[11px] font-medium tracking-tight transition-colors whitespace-nowrap ${
+                      isActive
+                        ? "bg-[#047857] text-white shadow-xs"
+                        : "text-[#52555C] hover:bg-[#141517]/6 hover:text-[#141517]"
+                    }`}
+                  >
+                    <span>{beat.full}</span>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 rounded-full bg-white/90"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        )}
 
-        {/* Desktop full 9-beat switcher (xl+) */}
-        <div
+        {/* Default Compact Pill: Active Beat + % + Chevron */}
+        <button
+          type="button"
+          onClick={() => setDrawerOpen((prev) => !prev)}
           onPointerMove={updatePointerSheen}
-          className="hidden xl:flex liquid-glass-pill liquid-glass-sheen items-center gap-1 p-1"
+          aria-expanded={isMenuOpen}
+          aria-label="Toggle chapter progress beat switcher"
+          className="liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-2 px-3 text-[11px] font-semibold text-[#141517] hover:text-[#047857] whitespace-nowrap"
         >
-          {FULL_BEATS.map((beat) => {
-            const isActive = activeBeat === beat.id;
-            return (
-              <button
-                key={beat.id}
-                type="button"
-                onClick={() => scrollToTarget(beat.id)}
-                title={BEAT_META[beat.id].label}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium tracking-tight transition-colors ${
-                  isActive
-                    ? "bg-[#047857] text-white shadow-xs"
-                    : "text-[#52555C] hover:text-[#141517]"
-                }`}
-              >
-                {beat.full}
-              </button>
-            );
-          })}
           <span
-            ref={desktopPctRef}
-            className="tabular-mono pl-1.5 pr-2.5 text-[11px] text-[#52555C]"
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full bg-[#059669]"
+          />
+          <span>{activeBeatLabel}</span>
+          <span
+            ref={compactPctRef}
+            className="tabular-mono border-l border-[#141517]/12 pl-2 text-[10.5px] font-medium text-[#52555C]"
           >
             0%
           </span>
-        </div>
+          <ChevronUp
+            aria-hidden="true"
+            className={`h-3 w-3 text-[#52555C] transition-transform duration-150 ${
+              isMenuOpen ? "rotate-180 text-[#059669]" : ""
+            }`}
+          />
+        </button>
       </aside>
     </>
   );

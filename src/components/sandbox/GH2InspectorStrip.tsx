@@ -33,6 +33,12 @@ export function GH2InspectorStrip({
   const spec = getNodeSpec(node);
   const isOfficialSpec = node.kind === "official-spec";
   const orderedMods = sortPinModifiers(result?.appliedModifiers ?? []);
+  const nullCount = result?.twigs
+    ? result.twigs.reduce(
+        (sum, twig) => sum + twig.items.filter((it) => it.pear === null).length,
+        0
+      )
+    : result?.samplePears.filter((entry) => entry.pear === null).length ?? 0;
 
   return (
     <aside
@@ -82,7 +88,11 @@ export function GH2InspectorStrip({
           {orderedMods.length > 0 && (
             <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[9.5px] text-[#52555C]">
               <Layers className="h-3 w-3 text-[#059669]" />
-              {orderedMods.map((m) => m.shortTag).join(" → ")}
+              {orderedMods
+                .map((m) =>
+                  m.id === "remove-nulls" ? `${nullCount} Nulls` : m.shortTag
+                )
+                .join(" → ")}
             </span>
           )}
           <button

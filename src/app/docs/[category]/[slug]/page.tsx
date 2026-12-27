@@ -55,12 +55,12 @@ export default async function DocDetailPage({
   const bodyBlocks = groupBodyBlocks(doc.body);
 
   return (
-    <main id="main-content" className="drafting-plane min-h-screen px-6 pt-28 pb-28 md:px-12">
-      <div className="mx-auto max-w-4xl space-y-10">
+    <main id="main-content" className="drafting-plane min-h-screen px-4 sm:px-6 pt-20 md:pt-28 pb-24 md:pb-28 md:px-12">
+      <div className="mx-auto max-w-4xl space-y-8 md:space-y-10">
         {/* Breadcrumb */}
         <nav
           aria-label="Documentation breadcrumb"
-          className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#52555C]"
+          className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-xs text-[#52555C] break-words"
         >
           <Link href="/docs" className="hover:text-[#059669]">
             Docs
@@ -68,7 +68,7 @@ export default async function DocDetailPage({
           <span>/</span>
           <span className="uppercase text-[#059669]">{doc.category}</span>
           <span>/</span>
-          <span className="truncate text-[#141517]">{doc.title}</span>
+          <span className="min-w-0 break-words text-[#141517]">{doc.title}</span>
         </nav>
 
         {/* Header */}
@@ -88,11 +88,11 @@ export default async function DocDetailPage({
             </a>
           </div>
 
-          <h1 className="text-3xl md:text-5xl font-semibold tracking-[-0.035em] text-[#141517]">
+          <h1 className="text-[clamp(1.75rem,5.5vw,3rem)] font-semibold tracking-[-0.035em] text-[#141517] break-words">
             {doc.title}
           </h1>
 
-          <p className="text-base leading-relaxed text-[#52555C]">{doc.summary}</p>
+          <p className="text-base leading-relaxed text-[#52555C] break-words">{doc.summary}</p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <DocAskHopperButton title={doc.title} category={doc.category} />
@@ -108,7 +108,7 @@ export default async function DocDetailPage({
 
         {/* Section Headings Outline */}
         {doc.headings.length > 0 && (
-          <aside className="border-l-2 border-[#059669]/40 pl-4 space-y-1.5">
+          <aside className="rounded-xl border border-[#141517]/10 bg-white/55 p-3.5 md:rounded-none md:border-0 md:border-l-2 md:border-[#059669]/40 md:bg-transparent md:p-0 md:pl-4 space-y-1.5">
             <div className="tabular-mono text-[10px] uppercase tracking-[0.12em] text-[#52555C]">
               Sections on this page
             </div>
@@ -131,16 +131,17 @@ export default async function DocDetailPage({
             block.type === "paragraph" ? (
               <p
                 key={idx}
-                className="text-sm md:text-[15px] leading-relaxed text-[#141517]/90"
+                className="break-words text-sm md:text-[15px] leading-relaxed text-[#141517]/90"
               >
                 {block.text}
               </p>
             ) : (
               <div
                 key={idx}
-                className="overflow-x-auto border border-[#141517]/14 bg-[#EAE8E1]/35"
+                data-lenis-prevent
+                className="max-w-full overflow-x-auto rounded-xl border border-[#141517]/14 bg-[#EAE8E1]/35"
               >
-                <table className="w-full border-collapse text-left text-xs">
+                <table className="w-full min-w-[440px] border-collapse text-left text-xs">
                   <tbody className="divide-y divide-[#141517]/10">
                     {block.rows.map((row, rIdx) => (
                       <tr
@@ -168,14 +169,24 @@ export default async function DocDetailPage({
               Syntax &amp; Code Tokens
             </h2>
             <div className="flex flex-wrap gap-2">
-              {doc.codeBlocks.map((code) => (
-                <code
-                  key={code}
-                  className="rounded-lg border border-[#141517]/12 bg-[#EAE8E1]/70 px-2.5 py-1 font-mono text-xs text-[#141517]"
-                >
-                  {code}
-                </code>
-              ))}
+              {doc.codeBlocks.map((code) =>
+                code.includes("\n") || code.length > 44 ? (
+                  <pre
+                    key={code}
+                    data-lenis-prevent
+                    className="w-full max-w-full overflow-x-auto rounded-xl border border-[#141517]/12 bg-[#141517] p-3 font-mono text-xs leading-relaxed text-[#F4F3EE]"
+                  >
+                    <code>{code}</code>
+                  </pre>
+                ) : (
+                  <code
+                    key={code}
+                    className="max-w-full overflow-x-auto rounded-lg border border-[#141517]/12 bg-[#EAE8E1]/70 px-2.5 py-1 font-mono text-xs text-[#141517]"
+                  >
+                    {code}
+                  </code>
+                )
+              )}
             </div>
           </section>
         )}

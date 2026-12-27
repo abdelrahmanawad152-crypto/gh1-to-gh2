@@ -334,7 +334,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
       {/* BEAT 0A — THE OPENING HOOK */}
       <div
         id="beat-0a-hook"
-        className="relative flex min-h-screen flex-col items-center justify-center px-6 pt-24 pb-16 md:px-12"
+        className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 sm:px-6 pt-20 md:pt-24 pb-12 md:pb-16 md:px-12"
       >
         {/* Subtle airy radial daylight mist for sharp headline legibility without blocking the 3D pavilion */}
         <div
@@ -380,7 +380,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
           {/* Eyebrow Pill (Liquid Glass) */}
           <span
             onPointerMove={updatePointerSheen}
-            className="liquid-glass-pill liquid-glass-sheen liquid-glass-refract-ring tabular-mono inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#141517]"
+            className="liquid-glass-pill liquid-glass-sheen tabular-mono inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#141517]"
           >
             <span className="h-2 w-2 rounded-full bg-[#059669]" />
             <span>RHINO 9.4 · GRASSHOPPER 2</span>
@@ -389,7 +389,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
           {/* Monumental Display Headline */}
           <h1
             id="hero-heading"
-            className="text-[clamp(2.45rem,5.6vw,4.55rem)] font-semibold leading-[1.03] tracking-[-0.038em] text-[#141517]"
+            className="text-[clamp(2rem,6vw,4.55rem)] font-semibold leading-[1.03] tracking-[-0.038em] text-[#141517]"
           >
             <span className="block">You mastered Grasshopper 1.</span>
             <span className="mt-1 block bg-gradient-to-r from-[#047857] via-[#059669] to-[#10B981] bg-clip-text text-transparent">
@@ -405,8 +405,8 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
           {/* Animated Open-Air Architectural SVG Backdrop: Amber Spaghetti -> 3 Emerald Primitives */}
           <div className="w-full max-w-3xl pt-1">
             <svg
-              viewBox="0 0 780 124"
-              className="w-full select-none overflow-visible"
+              viewBox="0 -8 780 136"
+              className="h-auto w-full max-w-full select-none"
               aria-label="Animated GH1 wire spaghetti cluster untangling into three clean GH2 primitives"
             >
               <text
@@ -667,7 +667,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
               type="button"
               onClick={() => scrollToTarget("#sandbox-portal")}
               onPointerMove={updatePointerSheen}
-              className="liquid-glass-pill liquid-glass-sheen liquid-glass-refract-ring inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#141517] hover:text-[#047857]"
+              className="liquid-glass-pill liquid-glass-sheen inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#141517] hover:text-[#047857]"
             >
               <span>Skip to Sandbox →</span>
             </button>
@@ -678,15 +678,11 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
       {/* BEAT 0B — THE PROMISE */}
       <div
         id="beat-0b-promise"
-        className="relative flex min-h-[86vh] items-center justify-center px-6 py-20 md:px-12"
+        className="relative flex min-h-0 md:min-h-[86vh] items-center justify-center px-4 sm:px-6 py-10 md:py-20 md:px-12"
       >
         <div
           onPointerMove={updatePointerSheen}
-          style={{
-            backdropFilter: "blur(24px) saturate(185%)",
-            WebkitBackdropFilter: "blur(24px) saturate(185%)",
-          }}
-          className="liquid-glass-panel liquid-glass-sheen liquid-glass-refract-ring mx-auto w-full max-w-4xl p-6 sm:p-8 space-y-6"
+          className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-4xl p-4 sm:p-6 md:p-8 space-y-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="tabular-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#059669]">
@@ -704,7 +700,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
               <div className="tabular-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B45309]">
                 GH1 Habits
               </div>
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 lg:grid-cols-1">
                 {GH1_PROMISE_ITEMS.map(({ label, Icon }) => (
                   <div
                     key={label}
@@ -794,7 +790,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
               <div className="tabular-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#047857]">
                 GH2 Primitives
               </div>
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 lg:grid-cols-1">
                 <div className="flex items-center gap-2.5 rounded-2xl border border-[#059669]/28 bg-[#059669]/[0.08] px-3.5 py-2.5">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#059669]/15 text-[#047857]">
                     <PearGlyph className="h-4 w-4" />
@@ -875,13 +871,13 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
       {/* BEAT 0C — BEFRIENDING HOPPER (INTERACTIVE HANDSHAKE PERCH) */}
       <div
         id="beat-0c-perch"
-        className="relative flex min-h-[92vh] items-center justify-center px-6 py-20 pb-28 md:px-12"
+        className="relative flex min-h-0 md:min-h-[92vh] items-center justify-center px-4 sm:px-6 py-10 pb-16 md:py-20 md:pb-28 md:px-12"
       >
         <div
           onPointerMove={updatePointerSheen}
           className="liquid-glass-perch liquid-glass-sheen liquid-glass-refract-ring mx-auto w-full max-w-2xl"
         >
-          <div className="liquid-glass-perch-inner border border-white/65 bg-white/24 p-5 sm:p-7 space-y-5">
+          <div className="liquid-glass-perch-inner border border-white/65 bg-white/24 p-4 sm:p-7 space-y-5">
             {/* Top: Crystal Pedestal + Hopper Intro */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-4">
@@ -891,9 +887,24 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
                   aria-label="Hopper welcome perch pedestal"
                   className="relative flex h-[72px] w-[80px] shrink-0 flex-col items-center justify-end rounded-[20px] border border-white/85 bg-white/55 shadow-inner"
                 >
+                  <svg
+                    viewBox="0 0 36 36"
+                    className="mb-1 h-9 w-9 md:hidden"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M 18 5.5 C 21.2 5.5, 23.4 9, 24.7 13.4 C 26.4 19, 27.9 22.3, 26.3 26.8 C 24.8 30.6, 21.7 32.2, 18 32.2 C 14.3 32.2, 11.2 30.6, 9.7 26.8 C 8.1 22.3, 9.6 19, 11.3 13.4 C 12.6 9, 14.8 5.5, 18 5.5 Z"
+                      fill="#059669"
+                      fillOpacity="0.22"
+                      stroke="#059669"
+                      strokeWidth="1.8"
+                    />
+                    <circle cx="15.2" cy="20.2" r="1.6" fill="#047857" />
+                    <circle cx="20.8" cy="20.2" r="1.6" fill="#047857" />
+                  </svg>
                   <div className="mb-2 h-1.5 w-11 rounded-full bg-[#059669]/25" />
                   {hasDepartedHero && (
-                    <span className="tabular-mono absolute inset-0 flex items-center justify-center text-[9.5px] font-medium text-[#52555C]">
+                    <span className="tabular-mono absolute inset-0 hidden md:flex items-center justify-center text-[9.5px] font-medium text-[#52555C]">
                       on canvas
                     </span>
                   )}
@@ -923,7 +934,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
             </div>
 
             {/* Interactive 1-Second GH1->GH2 Trick Flip Card */}
-            <div style={{ perspective: "900px" }} className="relative h-[78px] w-full">
+            <div style={{ perspective: "900px" }} className="relative h-[88px] sm:h-[78px] w-full">
               <div
                 style={{
                   transformStyle: "preserve-3d",
@@ -935,17 +946,17 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
                 {/* Front Face: Amber GH1 */}
                 <div
                   style={{ backfaceVisibility: "hidden" }}
-                  className="absolute inset-0 flex items-center justify-between gap-3 rounded-2xl border border-[#D97706]/30 bg-white/45 px-4"
+                  className="absolute inset-0 flex items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-[#D97706]/30 bg-white/45 px-3 sm:px-4"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="rounded bg-[#D97706]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#B45309]">
                       GH1
                     </span>
-                    <span className="rounded-lg border border-[#D97706]/35 bg-[#D97706]/10 px-2.5 py-1 font-mono text-xs font-semibold text-[#B45309]">
+                    <span className="rounded-lg border border-[#D97706]/35 bg-[#D97706]/10 px-2 sm:px-2.5 py-1 font-mono text-[11px] sm:text-xs font-semibold text-[#B45309]">
                       Clean Tree
                     </span>
-                    <span className="font-mono text-xs font-bold text-[#52555C]">+</span>
-                    <span className="rounded-lg border border-[#D97706]/35 bg-[#D97706]/10 px-2.5 py-1 font-mono text-xs font-semibold text-[#B45309]">
+                    <span className="font-mono text-[11px] sm:text-xs font-bold text-[#52555C]">+</span>
+                    <span className="rounded-lg border border-[#D97706]/35 bg-[#D97706]/10 px-2 sm:px-2.5 py-1 font-mono text-[11px] sm:text-xs font-semibold text-[#B45309]">
                       Graft
                     </span>
                   </div>
@@ -960,13 +971,13 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
                     backfaceVisibility: "hidden",
                     transform: "rotateX(180deg)",
                   }}
-                  className="absolute inset-0 flex items-center justify-between gap-3 rounded-2xl border border-[#059669]/40 bg-[#059669]/[0.12] px-4"
+                  className="absolute inset-0 flex items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-[#059669]/40 bg-[#059669]/[0.12] px-3 sm:px-4"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="rounded bg-[#059669]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#047857]">
                       GH2
                     </span>
-                    <span className="font-mono text-xs font-semibold text-[#141517]">
+                    <span className="font-mono text-[11px] sm:text-xs font-semibold text-[#141517]">
                       Clean Tree + Graft →{" "}
                       <span className="text-[#047857]">●● Pin Modifiers</span>
                     </span>
@@ -1009,7 +1020,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
                 type="button"
                 onClick={handleLetsGo}
                 aria-label="Let's Go ↓"
-                className="ml-auto inline-flex items-center gap-2 rounded-full bg-[#141517] px-5 py-2 text-xs font-semibold text-[#F4F3EE] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#047857]"
+                className="inline-flex w-full sm:w-auto sm:ml-auto items-center justify-center gap-2 rounded-full bg-[#141517] px-5 py-2 text-xs font-semibold text-[#F4F3EE] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#047857]"
               >
                 <span>Let&apos;s Go</span>
                 <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />

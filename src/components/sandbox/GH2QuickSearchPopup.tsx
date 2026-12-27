@@ -62,13 +62,15 @@ export function GH2QuickSearchPopup({
   }, [query]);
 
   const safeIdx = Math.min(highlightIdx, Math.max(0, matches.length - 1));
-  const maxX = Math.max(12, containerWidth - 320);
+  const popupW = Math.min(308, Math.max(240, containerWidth - 24));
+  const maxX = Math.max(12, containerWidth - popupW - 12);
   const maxY = Math.max(12, containerHeight - 310);
 
   return (
     <div
       role="dialog"
       data-gh2-overlay
+      data-lenis-prevent
       aria-label="GH2 Quick-Search Component Popup"
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
@@ -76,8 +78,9 @@ export function GH2QuickSearchPopup({
       style={{
         left: `${Math.max(12, Math.min(screenX, maxX))}px`,
         top: `${Math.max(12, Math.min(screenY, maxY))}px`,
+        width: `${popupW}px`,
       }}
-      className="absolute z-50 w-[308px] overflow-hidden rounded-2xl border border-[#141517]/20 bg-[#FAF9F5]/98 shadow-2xl backdrop-blur-md"
+      className="absolute z-50 overflow-hidden rounded-2xl border border-[#141517]/20 bg-[#FAF9F5]/98 shadow-2xl backdrop-blur-md"
     >
       <div className="flex items-center gap-2 border-b border-[#141517]/10 bg-white px-3 py-2">
         <Search className="h-3.5 w-3.5 text-[#059669]" />
@@ -108,7 +111,10 @@ export function GH2QuickSearchPopup({
         />
       </div>
 
-      <div className="max-h-[248px] divide-y divide-[#141517]/8 overflow-y-auto">
+      <div
+        data-lenis-prevent
+        className="max-h-[248px] divide-y divide-[#141517]/8 overflow-y-auto overscroll-contain"
+      >
         {matches.map((spec, idx) => {
           const active = idx === safeIdx;
           return (

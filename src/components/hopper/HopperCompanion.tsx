@@ -9,6 +9,7 @@ import {
   type BeatId,
 } from "@/components/journey/JourneyScrollContext";
 import { updatePointerSheen } from "@/lib/gh2-search-client";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { HopperSprite, type HopperMood } from "./HopperSprite";
 import {
   HopperSplashCanvas,
@@ -130,6 +131,11 @@ function resolvePoint(src: PointSource): { x: number; y: number } {
 export function HopperCompanion({ standalone = false }: { standalone?: boolean }) {
   const journey = useOptionalJourneyScroll();
   const pathname = usePathname();
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const isMobileRef = useRef(isMobile);
+  useEffect(() => {
+    isMobileRef.current = isMobile;
+  }, [isMobile]);
 
   const [standaloneNap, setStandaloneNap] = useState(false);
   const [standaloneDrawerOpen, setStandaloneDrawerOpen] = useState(false);
@@ -330,16 +336,18 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     const onCheer = (e: Event) => {
       const custom = e as CustomEvent<{ message?: string }>;
       setHopperNapping(false);
-      setMood("boop");
       setToastText(custom.detail?.message ?? "Mission Cleared! 🍐");
+      window.setTimeout(() => setToastText(null), 2200);
+      if (isMobileRef.current) return;
+      setMood("boop");
       const getActiveOrigin = () => (hasDepartedHero ? getDockOrigin() : getPerchOrigin());
       const target = getActiveOrigin();
       splashRef.current?.triggerSplash(target.x + 26, target.y + 44, "boop");
       runParabolicFlight(getActiveOrigin, getActiveOrigin, 46, true, "boop");
-      window.setTimeout(() => setToastText(null), 2200);
     };
 
     const onPerchAction = (e: Event) => {
+      if (isMobileRef.current) return;
       const custom = e as CustomEvent<{ action?: "boop" | "trick" }>;
       const action = custom.detail?.action;
       if (!action) return;
@@ -374,7 +382,7 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
 
   // Synchronize perch/dock placement and trigger parabolic leap on departure
   useEffect(() => {
-    if (hopperNapping) {
+    if (isMobile || hopperNapping) {
       if (flightRafRef.current) {
         window.cancelAnimationFrame(flightRafRef.current);
         flightRafRef.current = 0;
@@ -404,12 +412,14 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     getPerchOrigin,
     hasDepartedHero,
     hopperNapping,
+    isMobile,
     runParabolicFlight,
   ]);
 
   const subscribeScroll = journey?.subscribeScroll;
 
   useEffect(() => {
+    if (isMobile) return;
     const syncPos = () => {
       if (flightRafRef.current || hopperNapping) return;
       const target = hasDepartedHero ? getDockOrigin() : getPerchOrigin();
@@ -435,18 +445,19 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     getPerchOrigin,
     hasDepartedHero,
     hopperNapping,
+    isMobile,
     subscribeScroll,
   ]);
 
   useEffect(() => {
     const prev = prevBeatRef.current;
     prevBeatRef.current = activeBeat;
-    if (!journey || !hasDepartedHero || hopperNapping || prev === activeBeat) return;
+    if (isMobile || !journey || !hasDepartedHero || hopperNapping || prev === activeBeat) return;
     if (flightRafRef.current) return;
 
     const dock = getDockOrigin();
     runParabolicFlight(dock, dock, 28, true);
-  }, [activeBeat, getDockOrigin, hasDepartedHero, hopperNapping, journey, runParabolicFlight]);
+  }, [activeBeat, getDockOrigin, hasDepartedHero, hopperNapping, isMobile, journey, runParabolicFlight]);
 
   useEffect(() => {
     return () => {
@@ -477,28 +488,71 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
     ? "GH2 Docs"
     : "GH2 Companion";
 
+  const mobileDockButton = (
+    <div className="fixed bottom-4 right-4 z-40 md:hidden">
+      {toastText && (
+        <div className="tabular-mono pointer-events-none absolute -top-9 right-0 whitespace-nowrap rounded-full bg-[#059669] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+          {toastText}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={toggleAskHopper}
+        aria-label="Ask Hopper — open Grasshopper 2 AI tutor"
+        className="flex h-12 w-12 items-center justify-center rounded-full border border-white/80 bg-gradient-to-br from-[#10B981] via-[#059669] to-[#047857] text-white shadow-[0_12px_28px_-6px_rgba(5,150,105,0.55),inset_1px_1px_0_rgba(255,255,255,0.65)] active:scale-95 transition-transform"
+      >
+        <svg viewBox="0 0 28 28" className="h-6 w-6" aria-hidden="true">
+          <path
+            d="M 14 4.2 C 16.4 4.2, 18 6.8, 19 10 C 20.3 14.3, 21.4 16.8, 20.2 20.3 C 19.1 23.2, 16.8 24.4, 14 24.4 C 11.2 24.4, 8.9 23.2, 7.8 20.3 C 6.6 16.8, 7.7 14.3, 9 10 C 10 6.8, 11.6 4.2, 14 4.2 Z"
+            fill="rgba(255,255,255,0.24)"
+            stroke="#FFFFFF"
+            strokeWidth="1.8"
+          />
+          <circle cx="11.6" cy="15.4" r="1.4" fill="#FFFFFF" />
+          <circle cx="16.4" cy="15.4" r="1.4" fill="#FFFFFF" />
+          <path
+            d="M 11.4 6.2 Q 9.5 3.6 7.8 3.1 M 16.6 6.2 Q 18.5 3.6 20.2 3.1"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+    </div>
+  );
+
   if (hopperNapping) {
     return (
       <>
-        <HopperSplashCanvas ref={splashRef} />
-        <div className="fixed bottom-4 right-4 z-40 sm:bottom-5 sm:right-6">
-          <button
-            type="button"
-            onClick={() => setHopperNapping(false)}
-            onPointerMove={updatePointerSheen}
-            className="liquid-glass-pill liquid-glass-sheen liquid-glass-refract-ring flex h-9 items-center gap-2 px-3.5 text-xs font-medium text-[#52555C] hover:text-[#141517]"
-          >
-            <Moon className="h-3.5 w-3.5 text-[#059669]" />
-            <span>Zzz · Wake Hopper</span>
-          </button>
+        <div className="hidden md:block">
+          <HopperSplashCanvas ref={splashRef} />
+          <div className="fixed bottom-5 right-6 z-40">
+            <button
+              type="button"
+              onClick={() => setHopperNapping(false)}
+              onPointerMove={updatePointerSheen}
+              className="liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-2 px-3.5 text-xs font-medium text-[#52555C] hover:text-[#141517]"
+            >
+              <Moon className="h-3.5 w-3.5 text-[#059669]" />
+              <span>Zzz · Wake Hopper</span>
+            </button>
+          </div>
         </div>
+        <HopperAskDrawer
+          standaloneOpen={standaloneDrawerOpen}
+          onStandaloneClose={() => setStandaloneDrawerOpen(false)}
+          standalonePendingQuestion={standalonePending}
+          onClearStandalonePending={() => setStandalonePending(null)}
+          standaloneContextLabel={standaloneContextLabel}
+        />
+        {mobileDockButton}
       </>
     );
   }
 
   return (
     <>
-      <HopperSplashCanvas ref={splashRef} />
       <HopperAskDrawer
         standaloneOpen={standaloneDrawerOpen}
         onStandaloneClose={() => setStandaloneDrawerOpen(false)}
@@ -507,89 +561,95 @@ export function HopperCompanion({ standalone = false }: { standalone?: boolean }
         standaloneContextLabel={standaloneContextLabel}
       />
 
-      {hasDepartedHero && (
-        <div className="fixed bottom-4 right-20 z-40 flex flex-col items-end gap-2 sm:bottom-5 sm:right-24">
-          {hopperScrollMode === "tutor-hints" && journey && (
-            <button
-              type="button"
-              onClick={() => openAskHopper(beatMeta.suggestedQuestions[0])}
-              onPointerMove={updatePointerSheen}
-              title={beatMeta.tutorHint}
-              className="liquid-glass-pill liquid-glass-sheen flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-[#141517] max-w-[290px] hover:text-[#047857]"
-            >
-              <span
-                aria-hidden="true"
-                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#059669]/15 font-mono text-[10px] font-bold text-[#047857]"
-              >
-                ?
-              </span>
-              <span className="truncate">
-                Ask: {beatMeta.suggestedQuestions[0]}
-              </span>
-            </button>
-          )}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setHopperNapping(true)}
-              title="Let Hopper nap (Zzz)"
-              aria-label="Toggle Hopper nap mode"
-              onPointerMove={updatePointerSheen}
-              className="liquid-glass-pill liquid-glass-sheen flex h-8 items-center gap-1 px-2.5 font-mono text-[10px] font-medium text-[#52555C] hover:text-[#141517]"
-            >
-              <span>Zzz</span>
-            </button>
+      {mobileDockButton}
 
-            <div
-              onPointerMove={updatePointerSheen}
-              className="liquid-glass-pill liquid-glass-sheen liquid-glass-refract-ring flex h-[42px] items-center gap-2 pl-2.5 pr-1.5"
-            >
-              <BeatIconographySvg beat={activeBeat} />
-              <span className="hidden sm:inline whitespace-nowrap text-xs font-semibold tracking-tight text-[#141517]">
-                {journey ? beatMeta.microTag : standaloneTag}
-              </span>
+      <div className="hidden md:block">
+        <HopperSplashCanvas ref={splashRef} />
+
+        {hasDepartedHero && (
+          <div className="fixed bottom-5 right-24 z-40 flex flex-col items-end gap-2">
+            {hopperScrollMode === "tutor-hints" && journey && (
               <button
                 type="button"
-                onClick={() => openAskHopper()}
-                aria-label="Ask Hopper about this section"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#059669]/12 text-[#059669] hover:bg-[#059669] hover:text-white transition-colors"
+                onClick={() => openAskHopper(beatMeta.suggestedQuestions[0])}
+                onPointerMove={updatePointerSheen}
+                title={beatMeta.tutorHint}
+                className="liquid-glass-pill liquid-glass-sheen flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-[#141517] max-w-[290px] hover:text-[#047857]"
               >
-                <HelpCircle className="h-3.5 w-3.5" />
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#059669]/15 font-mono text-[10px] font-bold text-[#047857]"
+                >
+                  ?
+                </span>
+                <span className="truncate">
+                  Ask: {beatMeta.suggestedQuestions[0]}
+                </span>
               </button>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setHopperNapping(true)}
+                title="Let Hopper nap (Zzz)"
+                aria-label="Toggle Hopper nap mode"
+                onPointerMove={updatePointerSheen}
+                className="liquid-glass-pill liquid-glass-sheen flex h-8 items-center gap-1 px-2.5 font-mono text-[10px] font-medium text-[#52555C] hover:text-[#141517]"
+              >
+                <span>Zzz</span>
+              </button>
+
+              <div
+                onPointerMove={updatePointerSheen}
+                className="liquid-glass-pill liquid-glass-sheen flex h-[42px] items-center gap-2 pl-2.5 pr-1.5"
+              >
+                <BeatIconographySvg beat={activeBeat} />
+                <span className="whitespace-nowrap text-xs font-semibold tracking-tight text-[#141517]">
+                  {journey ? beatMeta.microTag : standaloneTag}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openAskHopper()}
+                  aria-label="Ask Hopper about this section"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#059669]/12 text-[#059669] hover:bg-[#059669] hover:text-white transition-colors"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Physical Blown-Emerald Hopper Character */}
-      <div
-        ref={spriteBoxRef}
-        className="fixed left-0 top-0 z-40"
-        style={{ willChange: "transform" }}
-      >
-        {toastText && (
-          <div className="tabular-mono pointer-events-none absolute -top-7 right-0 whitespace-nowrap rounded-full bg-[#059669] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
-            {toastText}
-          </div>
         )}
-        <button
-          type="button"
-          onClick={toggleAskHopper}
-          onDoubleClick={(e) => {
-            e.preventDefault();
-            handleBoop();
-          }}
-          onMouseEnter={() => {
-            setHovered(true);
-            const c = posRef.current;
-            splashRef.current?.triggerSplash(c.x + 26, c.y + 44, "leap");
-          }}
-          onMouseLeave={() => setHovered(false)}
-          aria-label="Hopper — click to ask Grasshopper 2 tutor, double-click to boop"
-          className="group relative flex h-[48px] w-[52px] cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+
+        {/* Physical Blown-Emerald Hopper Character */}
+        <div
+          ref={spriteBoxRef}
+          className="fixed left-0 top-0 z-40"
+          style={{ willChange: "transform" }}
         >
-          <HopperSprite mood={mood} velocityRef={velocityRef} hovered={hovered} />
-        </button>
+          {toastText && (
+            <div className="tabular-mono pointer-events-none absolute -top-7 right-0 whitespace-nowrap rounded-full bg-[#059669] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+              {toastText}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={toggleAskHopper}
+            onDoubleClick={(e) => {
+              e.preventDefault();
+              handleBoop();
+            }}
+            onMouseEnter={() => {
+              setHovered(true);
+              const c = posRef.current;
+              splashRef.current?.triggerSplash(c.x + 26, c.y + 44, "leap");
+            }}
+            onMouseLeave={() => setHovered(false)}
+            aria-label="Hopper — click to ask Grasshopper 2 tutor, double-click to boop"
+            className="group relative flex h-[48px] w-[52px] cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+          >
+            <HopperSprite mood={mood} velocityRef={velocityRef} hovered={hovered} />
+          </button>
+        </div>
       </div>
     </>
   );

@@ -34,12 +34,13 @@ export function GH2InspectorStrip({
   return (
     <aside
       aria-label="GH2 Live Output Pear Inspector"
+      data-lenis-prevent
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       className="relative z-30 shrink-0 border-t border-[#141517]/14 bg-[#FAF9F5]/95 backdrop-blur-md"
     >
       {/* Strip Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 pr-4 sm:pr-[332px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 pr-4 lg:pr-[320px]">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#141517]/12 bg-white text-[#141517]">
             <GH2ComponentIcon kind={node.kind} className="h-3.5 w-3.5" />
@@ -88,7 +89,10 @@ export function GH2InspectorStrip({
 
       {/* Live Output Pears Stream */}
       {!collapsed && (
-        <div className="max-h-[124px] overflow-y-auto border-t border-[#141517]/8 bg-white/75 px-3.5 py-2 pr-4 sm:pr-[320px] font-mono text-[10.5px] leading-relaxed">
+        <div
+          data-lenis-prevent
+          className="max-h-[124px] overflow-y-auto border-t border-[#141517]/8 bg-white/75 px-3.5 py-2 pr-4 lg:pr-[320px] font-mono text-[10.5px] leading-relaxed"
+        >
           {result?.warning ? (
             <div className="text-[#B45309]">⚠ {result.warning}</div>
           ) : result && result.samplePears.length > 0 ? (

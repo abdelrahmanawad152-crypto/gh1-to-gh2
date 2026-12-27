@@ -55,11 +55,14 @@ export function Chapter4BridgeSection() {
         typeof window !== "undefined" ? window.innerWidth >= 1024 : true;
 
       if (rightPaneRef.current) {
-        const offsetPct = (1 - p) * 100;
-        rightPaneRef.current.style.transform = isDesktop
-          ? `translate3d(${offsetPct.toFixed(2)}%, 0, 0)`
-          : `translate3d(0, ${offsetPct.toFixed(2)}%, 0)`;
-        rightPaneRef.current.style.opacity = Math.min(1, p * 1.45).toFixed(3);
+        if (isDesktop) {
+          const offsetPct = (1 - p) * 100;
+          rightPaneRef.current.style.transform = `translate3d(${offsetPct.toFixed(2)}%, 0, 0)`;
+          rightPaneRef.current.style.opacity = Math.min(1, p * 1.45).toFixed(3);
+        } else {
+          rightPaneRef.current.style.transform = "none";
+          rightPaneRef.current.style.opacity = "1";
+        }
       }
 
       if (narratorRef.current) {
@@ -77,15 +80,17 @@ export function Chapter4BridgeSection() {
     });
 
     const onResize = () => {
-      // Recompute desktop vs vertical axis transform immediately on resize
       const pane = rightPaneRef.current;
       if (!pane) return;
-      const curOpacity = Number.parseFloat(pane.style.opacity || "0");
-      if (Number.isFinite(curOpacity) && curOpacity === 0) {
-        const isDesktop = window.innerWidth >= 1024;
-        pane.style.transform = isDesktop
-          ? "translate3d(100%, 0, 0)"
-          : "translate3d(0, 100%, 0)";
+      const isDesktop = window.innerWidth >= 1024;
+      if (!isDesktop) {
+        pane.style.transform = "none";
+        pane.style.opacity = "1";
+      } else {
+        const curOpacity = Number.parseFloat(pane.style.opacity || "0");
+        if (Number.isFinite(curOpacity) && curOpacity === 0) {
+          pane.style.transform = "translate3d(100%, 0, 0)";
+        }
       }
     };
     window.addEventListener("resize", onResize, { passive: true });
@@ -100,18 +105,20 @@ export function Chapter4BridgeSection() {
     <section
       ref={(el) => registerBeat("ch4-bridge", el)}
       aria-labelledby="ch4-bridge-heading"
-      className="relative h-[190vh]"
+      className="relative h-auto lg:h-[190vh]"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-transparent">
-        {/* Right Pane: Tactile GH2 Canvas glides smoothly into right 50% */}
+      <div className="relative lg:sticky lg:top-0 lg:h-screen w-full lg:overflow-hidden bg-transparent">
+        {/* Transparent 3D Peek Window on Mobile & Tablet (< 1024px) */}
+        <div className="h-[34vh] min-h-[220px] lg:hidden" aria-hidden="true" />
+
+        {/* Right Pane: Tactile GH2 Canvas glides smoothly into right 50% on desktop; static below 1024px */}
         <div
           ref={rightPaneRef}
+          data-lenis-prevent
           style={{
-            transform: "translate3d(100%, 0, 0)",
-            opacity: 0,
             willChange: "transform, opacity",
           }}
-          className="drafting-plane-dense pointer-events-auto absolute inset-x-0 bottom-0 h-[56vh] border-t border-[#141517]/15 overflow-y-auto px-6 py-24 md:px-10 flex flex-col justify-center lg:inset-y-0 lg:left-auto lg:right-0 lg:h-full lg:w-1/2 lg:border-t-0 lg:border-l"
+          className="drafting-plane-dense pointer-events-auto relative border-t border-[#141517]/15 px-4 sm:px-6 py-8 flex flex-col justify-center max-lg:!transform-none max-lg:!opacity-100 lg:absolute lg:inset-y-0 lg:left-auto lg:right-0 lg:h-full lg:w-1/2 lg:border-t-0 lg:border-l lg:overflow-y-auto lg:px-10 lg:py-24"
         >
           <div className="mx-auto w-full max-w-xl space-y-6">
             <div className="space-y-2 border-b border-[#141517]/12 pb-4">
@@ -120,7 +127,7 @@ export function Chapter4BridgeSection() {
               </span>
               <h2
                 id="ch4-bridge-heading"
-                className="text-2xl md:text-4xl font-semibold tracking-[-0.03em] text-[#141517]"
+                className="text-[clamp(1.45rem,4vw,2.25rem)] font-semibold tracking-[-0.03em] text-[#141517]"
               >
                 11 GH1 Nodes → 4 GH2 Capsules
               </h2>
@@ -160,14 +167,25 @@ export function Chapter4BridgeSection() {
                 ))}
               </div>
             </div>
+
+            <div className="pt-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => scrollToTarget("ch5-sandbox")}
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-full bg-[#047857] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#065f46] transition-colors"
+              >
+                <span>Chapter 05 Sandbox</span>
+                <ArrowDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Minimal Floating Plane 2 Liquid Glass Narrator */}
-        <div className="pointer-events-auto absolute bottom-16 left-1/2 z-30 -translate-x-1/2 w-[min(620px,calc(100vw-2rem))]">
+        {/* Minimal Floating Plane 2 Liquid Glass Narrator (Desktop >= 1024px) */}
+        <div className="pointer-events-auto absolute bottom-16 left-1/2 z-30 hidden -translate-x-1/2 w-[min(620px,calc(100vw-2rem))] lg:block">
           <div
             onPointerMove={updatePointerSheen}
-            className="liquid-glass-pill liquid-glass-sheen liquid-glass-refract-ring flex flex-wrap items-center justify-between gap-3 px-4 py-2"
+            className="liquid-glass-pill liquid-glass-sheen flex flex-wrap items-center justify-between gap-3 px-4 py-2"
           >
             <span ref={narratorRef} className="text-xs font-medium text-[#141517]">
               01 · Gliding the 3D Rhino 9 Daylight Pavilion into the left 50% viewport...

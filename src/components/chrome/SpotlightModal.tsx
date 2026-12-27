@@ -112,13 +112,14 @@ export function SpotlightModal({ open, onClose }: SpotlightModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Rosetta and Grasshopper 2 Documentation Spotlight"
-      className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-20 pb-8 bg-[#141517]/20 backdrop-blur-[2px]"
+      data-lenis-prevent
+      className="fixed inset-0 z-50 flex items-start justify-center px-3 pt-16 pb-4 sm:px-4 sm:pt-20 sm:pb-8 bg-[#141517]/20 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="liquid-glass-drawer liquid-glass-refract-ring w-full max-w-2xl">
-        <div className="liquid-glass-drawer-inner bg-white/85 border border-[#141517]/10 overflow-hidden">
+      <div className="liquid-glass-drawer w-full max-w-2xl">
+        <div className="liquid-glass-drawer-inner bg-white/88 border border-[#141517]/10 overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#141517]/10">
             <Search className="h-4 w-4 shrink-0 text-[#047857]" />
             <input
@@ -126,19 +127,22 @@ export function SpotlightModal({ open, onClose }: SpotlightModalProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search GH1 nodes, Meta Data, #, Pin Modifiers, Display Rules..."
-              className="w-full bg-transparent text-sm text-[#141517] placeholder:text-[#52555C] focus:outline-none"
+              className="w-full bg-transparent text-base sm:text-sm text-[#141517] placeholder:text-[#52555C] focus:outline-none"
             />
             <button
               type="button"
               onClick={onClose}
               aria-label="Close search spotlight"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#52555C] hover:bg-[#141517]/8 hover:text-[#141517]"
+              className="inline-flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full text-[#52555C] hover:bg-[#141517]/8 hover:text-[#141517]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="max-h-[60vh] overflow-y-auto p-3 space-y-4">
+          <div
+            data-lenis-prevent
+            className="max-h-[60dvh] overflow-y-auto overscroll-contain p-3 space-y-4"
+          >
             <div className="flex items-center justify-between px-2 font-mono text-[11px] uppercase tracking-[0.1em] text-[#52555C]">
               <span>
                 {loading

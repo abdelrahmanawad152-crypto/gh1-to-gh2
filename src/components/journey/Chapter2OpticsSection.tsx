@@ -121,68 +121,74 @@ export function Chapter2OpticsSection() {
     <section
       ref={(el) => registerBeat("ch2-optics", el)}
       aria-labelledby="ch2-optics-heading"
-      className="relative h-[260vh]"
+      className="relative h-auto lg:h-[260vh]"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-transparent">
-        {/* Draggable Crystal Optical Pear Scope */}
-        <OpticalPearScope
-          viewportRef={sharedViewportRef}
-          active={scopeOpen}
-          initialPos={{ xPct: 0.58, yPct: 0.50 }}
-          refreshKey={`${activeRuleText}-${twistDeg}`}
-        />
+      <div className="relative lg:sticky lg:top-0 lg:h-screen w-full lg:overflow-hidden bg-transparent">
+        {/* Unobstructed 3D Band on mobile (< 1024px) + full sticky overlay on desktop */}
+        <div className="relative h-[46vh] min-h-[320px] lg:static lg:h-full">
+          {/* Draggable Crystal Optical Pear Scope */}
+          <OpticalPearScope
+            viewportRef={sharedViewportRef}
+            active={scopeOpen}
+            initialPos={{ xPct: 0.58, yPct: 0.50 }}
+            refreshKey={`${activeRuleText}-${twistDeg}`}
+          />
 
-        {/* Top-Right Floating Liquid Glass Viewport Controls */}
-        <div className="pointer-events-auto absolute right-4 top-[4.5rem] z-30 flex flex-wrap items-center justify-end gap-2 sm:top-20 sm:right-6">
-          <div
-            onPointerMove={updatePointerSheen}
-            className="liquid-glass-pill liquid-glass-sheen liquid-glass-refract-ring flex h-9 items-center gap-2.5 px-3 text-[11px]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#059669]" />
-            <label className="flex items-center gap-2 text-[#141517]">
-              <span className="tabular-mono">Twist {twistDeg}°</span>
-              <input
-                type="range"
-                min={0}
-                max={90}
-                value={twistDeg}
-                onChange={(e) => setTwistDeg(Number(e.target.value))}
-                className="w-20 accent-[#059669]"
-              />
-            </label>
+          {/* Top-Right Floating Liquid Glass Viewport Controls */}
+          <div className="pointer-events-auto absolute inset-x-3 top-3 z-30 flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 lg:inset-x-auto lg:right-6 lg:top-20">
+            <div
+              onPointerMove={updatePointerSheen}
+              className="liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-2 px-2.5 sm:gap-2.5 sm:px-3 text-[11px]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#059669]" />
+              <label className="flex items-center gap-2 text-[#141517]">
+                <span className="tabular-mono">Twist {twistDeg}°</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={90}
+                  value={twistDeg}
+                  onChange={(e) => setTwistDeg(Number(e.target.value))}
+                  className="w-16 sm:w-20 accent-[#059669]"
+                />
+              </label>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setScopeOpen((v) => !v)}
+              onPointerMove={updatePointerSheen}
+              className={`liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-1.5 px-3 text-[11px] font-semibold ${
+                scopeOpen ? "text-[#059669]" : "text-[#52555C]"
+              }`}
+            >
+              {scopeOpen ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              <span>Pear Scope</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => sharedViewportRef.current?.resetCamera()}
+              onPointerMove={updatePointerSheen}
+              aria-label="Reset 3D camera orbit"
+              className="liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-1 px-3 text-[11px] font-medium text-[#52555C] hover:text-[#141517]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span className="hidden sm:inline">Reset Orbit</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setScopeOpen((v) => !v)}
-            onPointerMove={updatePointerSheen}
-            className={`liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-1.5 px-3 text-[11px] font-semibold ${
-              scopeOpen ? "text-[#059669]" : "text-[#52555C]"
-            }`}
-          >
-            {scopeOpen ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            <span>Pear Scope</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => sharedViewportRef.current?.resetCamera()}
-            onPointerMove={updatePointerSheen}
-            aria-label="Reset 3D camera orbit"
-            className="liquid-glass-pill liquid-glass-sheen flex h-9 items-center gap-1 px-3 text-[11px] font-medium text-[#52555C] hover:text-[#141517]"
-          >
-            <RotateCcw className="h-3 w-3" />
-            <span className="hidden sm:inline">Reset Orbit</span>
-          </button>
         </div>
 
-        {/* Sleek Left-Rail Floating Liquid Glass Concept Lens */}
+        {/* Sleek Left-Rail Floating Liquid Glass Concept Lens (stacked below 3D band on < 1024px) */}
         <aside
           aria-label="Chapter 02 Optics and Display Rules Lens"
-          className="pointer-events-auto absolute left-4 top-24 z-30 w-[min(392px,calc(100vw-2rem))] sm:left-6 sm:top-20"
+          className="pointer-events-auto relative z-30 w-full px-4 sm:px-6 pt-3 pb-10 lg:p-0 lg:absolute lg:left-6 lg:top-20 lg:w-[392px]"
         >
-          <div className="liquid-glass-drawer liquid-glass-refract-ring">
-            <div className="liquid-glass-drawer-inner bg-white/15 border border-[#141517]/8 p-3.5 space-y-2.5 max-h-[calc(100vh-10.5rem)] overflow-y-auto">
+          <div className="liquid-glass-drawer">
+            <div
+              data-lenis-prevent
+              className="liquid-glass-drawer-inner bg-white/15 border border-[#141517]/8 p-3.5 space-y-2.5 lg:max-h-[calc(100vh-10.5rem)] lg:overflow-y-auto"
+            >
               {/* Compact Header */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -478,6 +484,7 @@ export function Chapter2OpticsSection() {
                       value={activeRuleText}
                       onChange={(e) => setCustomRules(e.target.value)}
                       spellCheck={false}
+                      data-lenis-prevent
                       className="w-full rounded-[14px] border border-[#141517]/14 bg-[#F4F3EE]/90 p-2 font-mono text-[11px] leading-relaxed text-[#141517] focus:border-[#059669] focus:outline-none"
                     />
                   </div>

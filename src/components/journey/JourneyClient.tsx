@@ -88,6 +88,7 @@ function PersistentJourneyViewport() {
 
   const isInteractive = activeBeat === "ch5-sandbox";
   const wheelZoomActive = isInteractive && ch5Scene.wheelZoomEnabled;
+  const isPaused = activeBeat === "ch5-sandbox" && Boolean(ch5Scene.viewportPaused);
 
   return (
     <div
@@ -104,6 +105,7 @@ function PersistentJourneyViewport() {
         edgeHighlight={sceneProps.edgeHighlight}
         interactive={isInteractive}
         enableZoom={wheelZoomActive}
+        paused={isPaused}
         choreographed
         scrollMetricsRef={scrollMetricsRef}
       />
@@ -127,7 +129,7 @@ function Chapter5SandboxSection({ stats }: { stats: JourneyDocStats }) {
       <GH2SandboxWorkbench />
 
       {/* Clean Architectural Footer Strip linking multi-page resources */}
-      <footer className="drafting-plane relative z-10 pointer-events-auto border-t border-[#141517]/12 px-6 py-12 pb-24 md:px-12">
+      <footer className="drafting-plane relative z-10 pointer-events-auto border-t border-[#141517]/12 px-4 sm:px-6 py-10 pb-24 md:py-12 md:px-12">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6">
           <div className="space-y-1">
             <div className="tabular-mono text-[10.5px] uppercase tracking-[0.14em] text-[#059669]">

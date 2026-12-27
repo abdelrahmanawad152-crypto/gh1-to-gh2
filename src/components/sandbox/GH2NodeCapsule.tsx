@@ -131,7 +131,7 @@ export function GH2NodeCapsule({
             onOpenPinPopover(pin, e);
           }}
           title={`Input ${pin.label} (${pin.type}) — click for pin modifiers`}
-          className={`-ml-[15px] h-3 w-3 shrink-0 rounded-full border-2 transition-transform ${
+          className={`relative after:content-[''] after:absolute after:-inset-2.5 lg:after:-inset-1 -ml-[15px] h-3 w-3 shrink-0 rounded-full border-2 transition-transform ${
             isSnapHovered
               ? "scale-125 border-[#059669] bg-[#10B981] shadow-[0_0_0_3px_rgba(16,185,129,0.28)]"
               : canAcceptWire
@@ -192,7 +192,7 @@ export function GH2NodeCapsule({
             }
           }}
           title={`Drag from ${pin.label} (${pin.type}) to wire · Click for pin modifiers`}
-          className="-mr-[15px] h-3 w-3 shrink-0 cursor-crosshair rounded-full border-2 border-white bg-[#059669] shadow-2xs transition-transform hover:scale-125"
+          className="relative after:content-[''] after:absolute after:-inset-2.5 lg:after:-inset-1 -mr-[15px] h-3 w-3 shrink-0 cursor-crosshair rounded-full border-2 border-white bg-[#059669] shadow-2xs transition-transform hover:scale-125"
         />
       </div>
     );
@@ -414,7 +414,10 @@ export function GH2NodeCapsule({
           <div>{outPin && renderOutputPin(outPin)}</div>
         </div>
 
-        <div className="m-2 rounded-lg border border-[#D97706]/25 bg-[#FEF3C7]/40 px-2 py-1.5 font-mono text-[9.5px] text-[#141517] max-h-[86px] overflow-y-auto">
+        <div
+          data-lenis-prevent
+          className="m-2 rounded-lg border border-[#D97706]/25 bg-[#FEF3C7]/40 px-2 py-1.5 font-mono text-[9.5px] text-[#141517] max-h-[86px] overflow-y-auto"
+        >
           {result?.samplePears.length ? (
             result.samplePears.slice(0, 5).map((p, i) => (
               <div key={i} className="truncate">
@@ -707,6 +710,7 @@ export function GH2NodeCapsule({
                 onPointerDown={(e) => e.stopPropagation()}
                 onChange={(e) => onUpdateConfig({ ruleText: e.target.value })}
                 spellCheck={false}
+                data-lenis-prevent
                 aria-label="Sandbox Display Rule Editor"
                 className="w-full rounded-lg border border-[#141517]/14 bg-white p-1.5 font-mono text-[10px] leading-relaxed text-[#141517] focus:border-[#059669] focus:outline-none"
               />

@@ -65,9 +65,9 @@ export function Chapter1MetaDiagram() {
     <section
       ref={(el) => registerBeat("ch1-meta", el)}
       aria-labelledby="beat-meta-heading"
-      className="relative h-[180vh]"
+      className="relative h-auto lg:h-[180vh]"
     >
-      <div className="sticky top-0 flex min-h-screen flex-col justify-center px-6 py-16 md:px-12 bg-transparent">
+      <div className="relative lg:sticky lg:top-0 flex lg:min-h-screen flex-col justify-center px-4 sm:px-6 py-8 md:py-14 lg:py-16 md:px-12 bg-transparent">
         <div
           onPointerMove={updatePointerSheen}
           className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-5xl p-4 md:p-6 space-y-4"
@@ -122,7 +122,7 @@ export function Chapter1MetaDiagram() {
 
           <div className="grid gap-5 lg:grid-cols-[1.22fr_0.98fr] lg:items-start">
             {/* Interactive # Transformable Vector SVG + Flow Strip */}
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <svg
                 viewBox="0 0 540 250"
                 className="w-full max-w-2xl rounded-2xl border border-[#141517]/12 bg-white/30"
@@ -218,7 +218,7 @@ export function Chapter1MetaDiagram() {
             </div>
 
             {/* Right: Key Syntax Badges + Strong/Weak Override Table */}
-            <div className="space-y-4 border-l border-[#141517]/15 pl-5">
+            <div className="min-w-0 space-y-4 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5 border-[#141517]/15">
               <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px]">
                 <span className="rounded-full border border-[#059669]/30 bg-[#059669]/10 px-2.5 py-0.5 text-[#047857]">
                   ✓ Word.Casing

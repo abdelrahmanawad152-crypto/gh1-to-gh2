@@ -116,9 +116,9 @@ export function Chapter1PearsDiagram() {
     <section
       ref={(el) => registerBeat("ch1-pears", el)}
       aria-labelledby="beat-pears-heading"
-      className="relative h-[180vh]"
+      className="relative h-auto lg:h-[180vh]"
     >
-      <div className="sticky top-0 flex min-h-screen flex-col justify-center px-6 py-16 md:px-12 bg-transparent">
+      <div className="relative lg:sticky lg:top-0 flex lg:min-h-screen flex-col justify-center px-4 sm:px-6 py-8 md:py-14 lg:py-16 md:px-12 bg-transparent">
         <div
           onPointerMove={updatePointerSheen}
           className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-5xl p-4 md:p-6 space-y-4"
@@ -160,7 +160,7 @@ export function Chapter1PearsDiagram() {
 
           {/* Scrubbed Architectural Vector Morph + Live Inspector */}
           <div className="grid gap-5 lg:grid-cols-[1.45fr_0.85fr] lg:items-center">
-            <div className="relative overflow-x-auto">
+            <div data-lenis-prevent className="relative max-w-full overflow-x-auto min-w-0">
               <svg
                 viewBox="0 0 760 306"
                 className="w-full min-w-[520px] max-w-3xl select-none"
@@ -371,7 +371,7 @@ export function Chapter1PearsDiagram() {
             </div>
 
             {/* Pear Inspector */}
-            <div className="border-l border-[#141517]/15 pl-5 space-y-3">
+            <div className="min-w-0 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5 border-[#141517]/15 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="tabular-mono text-[10.5px] uppercase tracking-[0.12em] text-[#059669]">
                   Pear Inspector

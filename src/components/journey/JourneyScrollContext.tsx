@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 import {
   DEFAULT_PAVILION_PARAMS,
@@ -56,6 +57,7 @@ export interface Chapter5SceneState {
   displayRules: string;
   shadingMode: ShadingMode;
   wheelZoomEnabled: boolean;
+  viewportPaused?: boolean;
 }
 
 const INITIAL_PROGRESS: BeatProgressMap = {
@@ -272,8 +274,10 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
     displayRules: DISPLAY_RULE_PRESETS[0].rules,
     shadingMode: "shaded",
     wheelZoomEnabled: false,
+    viewportPaused: false,
   });
 
+  const pathname = usePathname();
   const activeBeatRef = useRef<BeatId>("ch0-hero");
   const hasDepartedRef = useRef(false);
   const departOverrideUntilRef = useRef<number>(0);
@@ -329,13 +333,15 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       const nextRules = patch.displayRules ?? prev.displayRules;
       const nextShading = patch.shadingMode ?? prev.shadingMode;
       const nextZoom = patch.wheelZoomEnabled ?? prev.wheelZoomEnabled;
+      const nextPaused = patch.viewportPaused ?? prev.viewportPaused;
       const sameParams =
         JSON.stringify(nextParams) === JSON.stringify(prev.params);
       if (
         sameParams &&
         nextRules === prev.displayRules &&
         nextShading === prev.shadingMode &&
-        nextZoom === prev.wheelZoomEnabled
+        nextZoom === prev.wheelZoomEnabled &&
+        nextPaused === prev.viewportPaused
       ) {
         return prev;
       }
@@ -344,6 +350,7 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
         displayRules: nextRules,
         shadingMode: nextShading,
         wheelZoomEnabled: nextZoom,
+        viewportPaused: nextPaused,
       };
     });
   }, []);
@@ -389,6 +396,10 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       } else if (id === "ch5-sandbox") {
         metrics.beatProgress[id] = clamp01(
           (vh - rect.top) / Math.max(1, rect.height)
+        );
+      } else if (window.innerWidth < 1024 || rect.height <= vh * 1.15) {
+        metrics.beatProgress[id] = clamp01(
+          (vh * 0.78 - rect.top) / Math.max(1, rect.height + vh * 0.25)
         );
       } else {
         const travel = Math.max(1, rect.height - vh);
@@ -440,13 +451,21 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
   const scrollToTarget = useCallback((target: string | BeatId) => {
     if (typeof window === "undefined") return;
 
+    const isCompact = window.innerWidth < 1024;
+    const prefersReduced =
+      Boolean(window.matchMedia) &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     let offsetTop = 0;
     if (target === "#sandbox-portal" || target === "ch5-sandbox") {
       const beatEl =
         beatElementsRef.current.get("ch5-sandbox") ??
         document.querySelector<HTMLElement>("#sandbox-portal");
       if (!beatEl) return;
-      offsetTop = beatEl.getBoundingClientRect().top + window.scrollY;
+      offsetTop =
+        beatEl.getBoundingClientRect().top +
+        window.scrollY -
+        (isCompact ? 56 : 0);
     } else if (target.startsWith("#")) {
       const el = document.querySelector<HTMLElement>(target);
       if (!el) return;
@@ -456,8 +475,11 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       if (!beatEl) return;
       if (target === "ch0-hero") {
         offsetTop = 0;
-      } else if (target === "ch3-interface") {
-        offsetTop = beatEl.getBoundingClientRect().top + window.scrollY - 56;
+      } else if (isCompact || target === "ch3-interface") {
+        offsetTop =
+          beatEl.getBoundingClientRect().top +
+          window.scrollY -
+          (isCompact ? 64 : 56);
       } else if (target === "ch2-optics") {
         const travel = Math.max(0, beatEl.offsetHeight - window.innerHeight);
         offsetTop = beatEl.getBoundingClientRect().top + window.scrollY + travel * 0.34;
@@ -482,7 +504,10 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
     if (lenisRef.current) {
       lenisRef.current.scrollTo(offsetTop, { duration: 1.15 });
     } else {
-      window.scrollTo({ top: offsetTop, behavior: "auto" });
+      window.scrollTo({
+        top: Math.max(0, offsetTop),
+        behavior: prefersReduced ? "auto" : "smooth",
+      });
     }
   }, []);
 
@@ -508,31 +533,81 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
   }, []);
 
   useEffect(() => {
-    const prefersReduced =
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const desktopFineQuery = window.matchMedia("(pointer: fine) and (min-width: 1024px)");
 
     let rafId = 0;
+    let scrollRafId = 0;
     let lenis: Lenis | null = null;
 
-    if (!prefersReduced) {
-      lenis = new Lenis({
-        lerp: 0.08,
-        smoothWheel: true,
-        wheelMultiplier: 0.9,
-      });
-      lenisRef.current = lenis;
-      lenis.on("scroll", updateScrollMetrics);
+    const shouldUseLenis = () =>
+      pathname === "/" && !reducedQuery.matches && desktopFineQuery.matches;
 
-      const raf = (time: number) => {
-        lenis?.raf(time);
-        rafId = window.requestAnimationFrame(raf);
-      };
+    const destroyLenis = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (lenis) {
+        lenis.destroy();
+        lenis = null;
+        lenisRef.current = null;
+      }
+      document.documentElement.classList.remove(
+        "lenis",
+        "lenis-smooth",
+        "lenis-stopped",
+        "lenis-scrolling"
+      );
+    };
+
+    const raf = (time: number) => {
+      if (!lenis || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      lenis.raf(time);
       rafId = window.requestAnimationFrame(raf);
-    }
+    };
 
-    const onScroll = () => updateScrollMetrics();
-    const onResize = () => updateScrollMetrics();
+    const syncLenis = () => {
+      if (shouldUseLenis()) {
+        if (!lenis) {
+          lenis = new Lenis({
+            lerp: 0.1,
+            smoothWheel: true,
+            syncTouch: false,
+            wheelMultiplier: 0.95,
+          });
+          lenisRef.current = lenis;
+          lenis.on("scroll", updateScrollMetrics);
+        }
+        if (document.hidden) {
+          if (rafId) {
+            window.cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        } else if (!rafId) {
+          rafId = window.requestAnimationFrame(raf);
+        }
+      } else {
+        destroyLenis();
+      }
+    };
+
+    syncLenis();
+
+    const onScroll = () => {
+      if (scrollRafId) return;
+      scrollRafId = window.requestAnimationFrame(() => {
+        scrollRafId = 0;
+        updateScrollMetrics();
+      });
+    };
+    const onResize = () => {
+      syncLenis();
+      updateScrollMetrics();
+    };
     const onScrollToEvent = (e: Event) => {
       const custom = e as CustomEvent<{ target?: string }>;
       if (custom.detail?.target) {
@@ -544,6 +619,9 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
       openAskHopper(custom.detail?.question);
     };
 
+    reducedQuery.addEventListener("change", syncLenis);
+    desktopFineQuery.addEventListener("change", syncLenis);
+    document.addEventListener("visibilitychange", syncLenis);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("gh2:scroll-to", onScrollToEvent);
@@ -553,18 +631,18 @@ export function JourneyScrollProvider({ children }: { children: React.ReactNode 
 
     return () => {
       window.cancelAnimationFrame(initFrame);
-      if (rafId) window.cancelAnimationFrame(rafId);
-      if (lenis) {
-        lenis.destroy();
-        lenisRef.current = null;
-      }
+      if (scrollRafId) window.cancelAnimationFrame(scrollRafId);
+      destroyLenis();
+      reducedQuery.removeEventListener("change", syncLenis);
+      desktopFineQuery.removeEventListener("change", syncLenis);
+      document.removeEventListener("visibilitychange", syncLenis);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("gh2:scroll-to", onScrollToEvent);
       window.removeEventListener("gh2:ask-hopper", onAskHopperEvent);
       document.documentElement.style.removeProperty("--scroll-p");
     };
-  }, [openAskHopper, scrollToTarget, updateScrollMetrics]);
+  }, [openAskHopper, pathname, scrollToTarget, updateScrollMetrics]);
 
   const contextValue = useMemo<JourneyScrollContextValue>(
     () => ({

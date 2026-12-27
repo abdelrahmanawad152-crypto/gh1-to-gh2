@@ -185,6 +185,10 @@ export function HopperSprite({ mood, velocityRef, hovered }: HopperSpriteProps) 
 
     let rafId = 0;
     const tick = (time: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       const vel = velocityRef.current ?? { vx: 0, vy: 0 };
       const crouchDrop = mood === "crouch" ? 3 : 0;
 
@@ -195,8 +199,23 @@ export function HopperSprite({ mood, velocityRef, hovered }: HopperSpriteProps) 
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const syncLoop = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener("visibilitychange", syncLoop);
+    syncLoop();
+    return () => {
+      document.removeEventListener("visibilitychange", syncLoop);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [mood, velocityRef]);
 
   const bodyTransform =
@@ -218,7 +237,7 @@ export function HopperSprite({ mood, velocityRef, hovered }: HopperSpriteProps) 
         width={68}
         height={64}
         className="pointer-events-none absolute -left-2 -top-3 overflow-visible"
-        style={{ filter: "url(#hopper-subsurface)" }}
+        style={{ filter: "drop-shadow(0 3px 3px rgba(5, 150, 105, 0.22))" }}
         aria-hidden="true"
       >
         <defs>

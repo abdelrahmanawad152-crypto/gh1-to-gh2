@@ -63,15 +63,15 @@ export function GH2TopRibbon({
       className="relative z-30 shrink-0 border-b border-[#141517]/12 bg-[#FAF9F5]/92 backdrop-blur-md select-none"
     >
       {/* Row 1: GH2 Document Header + Async Multi-Core Status + Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141517]/8 px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#141517]/12 bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#141517] shadow-2xs">
+      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-[#141517]/8 px-3 py-1.5 lg:flex-wrap lg:overflow-visible">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[#141517]/12 bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#141517] shadow-2xs whitespace-nowrap">
             <span className="h-2 w-2 rounded-full bg-[#059669]" />
             <span>Pavilion_Facade.ghz</span>
           </span>
 
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap ${
               hasCycle
                 ? "border-[#D97706]/50 bg-[#D97706]/12 text-[#B45309]"
                 : "border-[#059669]/30 bg-[#059669]/10 text-[#047857]"
@@ -86,11 +86,11 @@ export function GH2TopRibbon({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleGhost}
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold whitespace-nowrap transition-colors ${
               ghostOverlay
                 ? "border-[#D97706] bg-[#D97706]/15 text-[#B45309]"
                 : "border-[#141517]/14 bg-white text-[#52555C] hover:text-[#141517]"
@@ -100,11 +100,11 @@ export function GH2TopRibbon({
             <span>GH1 Ghost (11→4)</span>
           </button>
 
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={onToggleMissions}
-              className="inline-flex items-center gap-1 rounded-full border border-[#141517]/14 bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#141517] hover:border-[#059669]"
+              className="inline-flex items-center gap-1 rounded-full border border-[#141517]/14 bg-white px-2.5 py-1 text-[10.5px] font-semibold whitespace-nowrap text-[#141517] hover:border-[#059669]"
             >
               <Sparkles className="h-3 w-3 text-[#059669]" />
               <span>Missions ({completedCount}/3)</span>
@@ -116,7 +116,10 @@ export function GH2TopRibbon({
             </button>
 
             {missionsOpen && (
-              <div className="absolute right-0 top-9 z-40 w-[290px] rounded-2xl border border-[#141517]/15 bg-[#FAF9F5]/98 p-3 shadow-xl backdrop-blur-md space-y-2">
+              <div
+                data-lenis-prevent
+                className="fixed right-3 top-32 lg:absolute lg:right-0 lg:top-9 z-40 w-[min(290px,calc(100vw-1.5rem))] rounded-2xl border border-[#141517]/15 bg-[#FAF9F5]/98 p-3 shadow-xl backdrop-blur-md space-y-2"
+              >
                 <div className="flex items-center justify-between border-b border-[#141517]/10 pb-1.5">
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#059669]">
                     GH2 Refactor Missions
@@ -161,11 +164,11 @@ export function GH2TopRibbon({
       </div>
 
       {/* Row 2: GH2 Category Tabs + Clickable Component Icon Palette */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar px-3 py-1.5 lg:flex-wrap lg:overflow-visible">
         <div
           role="tablist"
           aria-label="Grasshopper 2 component tabs"
-          className="flex items-center gap-0.5 rounded-lg bg-[#EAE8E1]/70 p-0.5"
+          className="flex shrink-0 items-center gap-0.5 rounded-lg bg-[#EAE8E1]/70 p-0.5"
         >
           {GH2_RIBBON_TABS.map(({ tab }) => {
             const isActive = tab === activeTab;
@@ -176,7 +179,7 @@ export function GH2TopRibbon({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectTab(tab)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   isActive
                     ? "bg-white text-[#141517] shadow-2xs"
                     : "text-[#52555C] hover:text-[#141517]"
@@ -188,7 +191,7 @@ export function GH2TopRibbon({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 lg:flex-wrap">
           {activeTabDef.kinds.map((kind) => {
             const spec = GH2_COMPONENT_SPECS[kind];
             return (
@@ -197,7 +200,7 @@ export function GH2TopRibbon({
                 type="button"
                 onClick={() => onSpawnNode(kind)}
                 title={`Drop ${spec.name}: ${spec.description}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#141517]/12 bg-white px-2.5 py-1 text-[11px] font-medium text-[#141517] shadow-2xs transition-colors hover:border-[#059669] hover:text-[#047857]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#141517]/12 bg-white px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[#141517] shadow-2xs transition-colors hover:border-[#059669] hover:text-[#047857]"
               >
                 <GH2ComponentIcon kind={kind} className="h-3.5 w-3.5 text-[#141517]" />
                 <span>{spec.name}</span>

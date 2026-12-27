@@ -192,9 +192,9 @@ export function Chapter1ModifiersDiagram() {
     <section
       ref={(el) => registerBeat("ch1-modifiers", el)}
       aria-labelledby="beat-modifiers-heading"
-      className="relative h-[180vh]"
+      className="relative h-auto lg:h-[180vh]"
     >
-      <div className="sticky top-0 flex min-h-screen flex-col justify-center px-6 py-16 md:px-12 bg-transparent">
+      <div className="relative lg:sticky lg:top-0 flex lg:min-h-screen flex-col justify-center px-4 sm:px-6 py-8 md:py-14 lg:py-16 md:px-12 bg-transparent">
         <div
           onPointerMove={updatePointerSheen}
           className="liquid-glass-panel liquid-glass-sheen mx-auto w-full max-w-5xl p-4 md:p-6 space-y-4"
@@ -222,7 +222,7 @@ export function Chapter1ModifiersDiagram() {
           />
 
           {/* Scrubbed 5-Node Dissolution -> Single GH2 Pin */}
-          <div className="overflow-x-auto">
+          <div data-lenis-prevent className="max-w-full overflow-x-auto">
             <svg
               viewBox="0 0 760 100"
               className="w-full min-w-[520px] max-w-4xl select-none"
@@ -309,7 +309,7 @@ export function Chapter1ModifiersDiagram() {
 
           {/* Interactive Fixed Order Grid + 3-Tab Pin Visual Lab */}
           <div className="grid gap-5 lg:grid-cols-[1.12fr_1.08fr] lg:items-start">
-            <div className="space-y-2.5">
+            <div className="min-w-0 space-y-2.5">
               <div className="tabular-mono text-[10.5px] uppercase tracking-[0.12em] text-[#52555C]">
                 Toggle Pips (1 → 8)
               </div>
@@ -356,7 +356,10 @@ export function Chapter1ModifiersDiagram() {
               </div>
 
               {/* Compact Live Pin Output */}
-              <div className="rounded-xl border border-[#141517]/12 bg-white/40 p-2.5 font-mono text-[11px] space-y-1">
+              <div
+                data-lenis-prevent
+                className="max-w-full overflow-x-auto rounded-xl border border-[#141517]/12 bg-white/40 p-2.5 font-mono text-[11px] space-y-1"
+              >
                 <div className="flex items-center justify-between text-[10px] text-[#059669]">
                   <span>LIVE PIN OUTPUT</span>
                   <span className="text-[#52555C]">&#123;0;0;1..3&#125;</span>
@@ -376,7 +379,7 @@ export function Chapter1ModifiersDiagram() {
             </div>
 
             {/* Right: 3-Tab Pin Visual Lab (Type Mods | Cast Merit | Abs Tol Pin) */}
-            <div className="space-y-3 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5 border-[#141517]/15">
+            <div className="min-w-0 space-y-3 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5 border-[#141517]/15">
               <div className="grid grid-cols-3 gap-1 rounded-full border border-[#141517]/12 bg-white/65 p-0.5 font-mono text-[10.5px]">
                 {(
                   [

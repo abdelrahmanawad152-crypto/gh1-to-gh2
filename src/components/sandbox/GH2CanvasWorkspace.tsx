@@ -8,11 +8,24 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Maximize2, Radio, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  Maximize2,
+  Plus,
+  Radio,
+  Scissors,
+  Sliders,
+  Trash2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { DISPLAY_RULE_PRESETS, type PavilionParams } from "@/lib/display-rules";
 import {
   arePinTypesCompatible,
   createInitialGH2Graph,
+  formatPearEntry,
   GH2_COMPONENT_SPECS,
   PIN_MODIFIER_ORDER,
   solveGH2Graph,
@@ -25,6 +38,7 @@ import {
   type PinDataType,
   type PinModifierId,
 } from "@/lib/gh2-graph-engine";
+import { GH2ComponentIcon } from "./GH2ComponentIcons";
 import {
   useOptionalHopperWorkspace,
   type HopperSandboxSnapshot,
@@ -100,11 +114,17 @@ function buildDefaultConfig(kind: GH2NodeKind): GH2NodeConfig {
 
 interface GH2CanvasWorkspaceProps {
   standalone?: boolean;
+  mobileMode?: "desktop" | "canvas" | "inspector";
+  onSwitchToInspector?: () => void;
+  onSwitchToCanvas?: () => void;
   onSceneChange: (scene: { params: PavilionParams; displayRules: string }) => void;
 }
 
 export function GH2CanvasWorkspace({
   standalone = false,
+  mobileMode = "desktop",
+  onSwitchToInspector,
+  onSwitchToCanvas,
   onSceneChange,
 }: GH2CanvasWorkspaceProps) {
   const initialGraph = useMemo(() => createInitialGH2Graph(), []);
@@ -191,7 +211,19 @@ export function GH2CanvasWorkspace({
     dragActivated: boolean;
   } | null>(null);
 
-  const [dragActive, setDragActive] = useState<"none" | "node" | "pan" | "wire">("none");
+  const [dragActive, setDragActive] = useState<
+    "none" | "node" | "pan" | "wire" | "pinch"
+  >("none");
+
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(
+    new Map()
+  );
+  const pinchRef = useRef<{
+    startDist: number;
+    startZoom: number;
+    worldCenterX: number;
+    worldCenterY: number;
+  } | null>(null);
 
   const spaceDownRef = useRef(false);
   const pannedWhileSpaceRef = useRef(false);
@@ -562,6 +594,43 @@ export function GH2CanvasWorkspace({
     if (dragActive === "none") return;
 
     const onWindowMove = (e: PointerEvent) => {
+      if (activePointersRef.current.has(e.pointerId)) {
+        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      if (
+        dragActive === "pinch" &&
+        pinchRef.current &&
+        activePointersRef.current.size >= 2 &&
+        viewportElRef.current
+      ) {
+        const pts = Array.from(activePointersRef.current.values());
+        const p1 = pts[0];
+        const p2 = pts[1];
+        const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+        const rect = viewportElRef.current.getBoundingClientRect();
+        const midX = (p1.x + p2.x) * 0.5 - rect.left;
+        const midY = (p1.y + p2.y) * 0.5 - rect.top;
+        const nextZoom = Math.max(
+          0.45,
+          Math.min(
+            2.1,
+            Number(
+              (
+                pinchRef.current.startZoom *
+                (dist / pinchRef.current.startDist)
+              ).toFixed(3)
+            )
+          )
+        );
+        setZoom(nextZoom);
+        setPan({
+          x: Math.round(midX - pinchRef.current.worldCenterX * nextZoom),
+          y: Math.round(midY - pinchRef.current.worldCenterY * nextZoom),
+        });
+        return;
+      }
+
       const { pan: curPan, zoom: curZoom } = panZoomRef.current;
 
       if (dragActive === "wire" && pendingOutputPinRef.current && viewportElRef.current) {
@@ -633,6 +702,17 @@ export function GH2CanvasWorkspace({
     };
 
     const onWindowUp = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
+
+      if (dragActive === "pinch") {
+        if (activePointersRef.current.size < 2) {
+          pinchRef.current = null;
+          setIsDraggingCanvas(false);
+          setDragActive("none");
+        }
+        return;
+      }
+
       if (dragActive === "wire" && pendingOutputPinRef.current) {
         const pending = pendingOutputPinRef.current;
         const activeWire = wireDragRef.current;
@@ -796,11 +876,26 @@ export function GH2CanvasWorkspace({
   useEffect(() => {
     if (didAutoFitRef.current) return;
     const rafId = window.requestAnimationFrame(() => {
+      const rect = viewportElRef.current?.getBoundingClientRect();
+      if (!rect || rect.width < 100 || rect.height < 100) return;
       didAutoFitRef.current = true;
       fitView();
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [fitView]);
+
+  useEffect(() => {
+    if (mobileMode !== "canvas") return;
+    const rafId = window.requestAnimationFrame(() => {
+      measureSockets();
+      const rect = viewportElRef.current?.getBoundingClientRect();
+      if (rect && rect.width > 100 && rect.height > 100 && !didAutoFitRef.current) {
+        didAutoFitRef.current = true;
+        fitView();
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [fitView, measureSockets, mobileMode]);
 
   const spawnNode = useCallback(
     (kind: GH2NodeKind, canvasX?: number, canvasY?: number) => {
@@ -873,6 +968,34 @@ export function GH2CanvasWorkspace({
     setQuickSearch(null);
     setMissionsOpen(false);
     if (e.button !== 0) return;
+
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2 && viewportElRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const p1 = pts[0];
+      const p2 = pts[1];
+      const startDist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const rect = viewportElRef.current.getBoundingClientRect();
+      const midX = (p1.x + p2.x) * 0.5 - rect.left;
+      const midY = (p1.y + p2.y) * 0.5 - rect.top;
+      const { pan: curPan, zoom: curZoom } = panZoomRef.current;
+
+      dragNodeRef.current = null;
+      dragPanRef.current = null;
+      pendingOutputPinRef.current = null;
+      setWireDrag(null);
+
+      pinchRef.current = {
+        startDist,
+        startZoom: curZoom,
+        worldCenterX: (midX - curPan.x) / curZoom,
+        worldCenterY: (midY - curPan.y) / curZoom,
+      };
+      setIsDraggingCanvas(true);
+      setDragActive("pinch");
+      return;
+    }
 
     dragPanRef.current = {
       startClientX: e.clientX,
@@ -1012,40 +1135,283 @@ export function GH2CanvasWorkspace({
     ? "cursor-grab"
     : "cursor-grab";
 
+  const toggleNodePinModifier = useCallback(
+    (nodeId: string, modKey: string, mod: PinModifierId) => {
+      setNodes((prev) =>
+        prev.map((n) => {
+          if (n.id !== nodeId) return n;
+          const existing = n.pinModifiers[modKey] ?? [];
+          const next = existing.includes(mod)
+            ? existing.filter((m) => m !== mod)
+            : [...existing, mod];
+          return {
+            ...n,
+            pinModifiers: { ...n.pinModifiers, [modKey]: next },
+          };
+        })
+      );
+    },
+    []
+  );
+
+  const activeInspectorNode = selectedNode ?? nodes[0] ?? null;
+  const activeInspectorSpec = activeInspectorNode
+    ? GH2_COMPONENT_SPECS[activeInspectorNode.kind]
+    : null;
+  const activeInspectorResult = activeInspectorNode
+    ? solveResult.nodeResults[activeInspectorNode.id]
+    : undefined;
+
   return (
     <div
       className={`flex h-full w-full flex-col overflow-hidden bg-[#F4F3EE] pointer-events-auto ${
-        standalone ? "" : "pt-16"
+        standalone ? "" : "lg:pt-16"
       }`}
     >
-      <GH2TopRibbon
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onSpawnNode={(k) => spawnNode(k)}
-        solveTimeMs={solveResult.solveTimeMs}
-        hasCycle={solveResult.hasCycle}
-        ghostOverlay={ghostOverlay}
-        onToggleGhost={() => setGhostOverlay((v) => !v)}
-        missions={missions}
-        missionsOpen={missionsOpen}
-        onToggleMissions={() => setMissionsOpen((v) => !v)}
-        onResetGraph={() => {
-          const fresh = createInitialGH2Graph();
-          setNodes(fresh.nodes);
-          setWires(fresh.wires);
-          setSelectedNodeId("n-meta");
-          setSelectedWireId(null);
-          setPinPopover(null);
-          setQuickSearch(null);
-          window.requestAnimationFrame(() => fitView());
-        }}
-      />
+      {mobileMode !== "inspector" && (
+        <GH2TopRibbon
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          onSpawnNode={(k) => spawnNode(k)}
+          solveTimeMs={solveResult.solveTimeMs}
+          hasCycle={solveResult.hasCycle}
+          ghostOverlay={ghostOverlay}
+          onToggleGhost={() => setGhostOverlay((v) => !v)}
+          missions={missions}
+          missionsOpen={missionsOpen}
+          onToggleMissions={() => setMissionsOpen((v) => !v)}
+          onResetGraph={() => {
+            const fresh = createInitialGH2Graph();
+            setNodes(fresh.nodes);
+            setWires(fresh.wires);
+            setSelectedNodeId("n-meta");
+            setSelectedWireId(null);
+            setPinPopover(null);
+            setQuickSearch(null);
+            window.requestAnimationFrame(() => fitView());
+          }}
+        />
+      )}
+
+      {/* Full-Width Mobile Inspector Workspace */}
+      {mobileMode === "inspector" && (
+        <div
+          data-lenis-prevent
+          className="flex-1 overflow-y-auto overscroll-contain p-4 pb-20 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#141517]/10 pb-3">
+            <div className="flex items-center gap-2">
+              <Sliders className="h-4 w-4 text-[#059669]" />
+              <span className="text-sm font-semibold text-[#141517]">
+                Pear &amp; Pin Inspector
+              </span>
+            </div>
+            {onSwitchToCanvas && (
+              <button
+                type="button"
+                onClick={onSwitchToCanvas}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#141517]/15 bg-white px-3.5 text-xs font-semibold text-[#141517] hover:border-[#059669] hover:text-[#047857]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to Canvas</span>
+              </button>
+            )}
+          </div>
+
+          {/* Graph Node Switcher Pills */}
+          <div className="space-y-1.5">
+            <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#52555C]">
+              Select Graph Capsule ({nodes.length})
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {nodes.map((n) => {
+                const isSel = activeInspectorNode?.id === n.id;
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => setSelectedNodeId(n.id)}
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      isSel
+                        ? "border-[#141517] bg-[#141517] text-[#F4F3EE]"
+                        : "border-[#141517]/12 bg-white text-[#141517] hover:border-[#059669]"
+                    }`}
+                  >
+                    <GH2ComponentIcon kind={n.kind} className="h-3.5 w-3.5 shrink-0" />
+                    <span>{n.label || GH2_COMPONENT_SPECS[n.kind].name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Selected Node Telemetry & Pin Modifiers */}
+          {activeInspectorNode && activeInspectorSpec && (
+            <div className="rounded-2xl border border-[#141517]/12 bg-white p-4 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#141517]/10 bg-[#FAF9F5]">
+                    <GH2ComponentIcon
+                      kind={activeInspectorNode.kind}
+                      className="h-4 w-4"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold text-[#141517]">
+                      {activeInspectorNode.label || activeInspectorSpec.name}
+                    </h3>
+                    <p className="text-[11px] text-[#52555C]">
+                      {activeInspectorSpec.description}
+                    </p>
+                  </div>
+                </div>
+                <span className="tabular-mono shrink-0 rounded-full bg-[#059669]/12 px-2.5 py-1 text-[10px] font-semibold text-[#047857]">
+                  {activeInspectorResult?.pearCount ?? 0}P ·{" "}
+                  {activeInspectorResult?.twigCount ?? 0}T
+                </span>
+              </div>
+
+              {activeInspectorResult?.warning && (
+                <div className="rounded-xl border border-[#D97706]/30 bg-[#D97706]/10 px-3 py-2 font-mono text-[11px] text-[#B45309]">
+                  ⚠ {activeInspectorResult.warning}
+                </div>
+              )}
+
+              {/* Interactive Pin Modifiers per Pin */}
+              {[...activeInspectorSpec.inputs, ...activeInspectorSpec.outputs].length > 0 && (
+                <div className="space-y-3 border-t border-[#141517]/10 pt-3">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#059669]">
+                    Pin Modifiers (Fixed Execution Order)
+                  </div>
+                  {[...activeInspectorSpec.inputs, ...activeInspectorSpec.outputs].map(
+                    (pin) => {
+                      const modKey = `${pin.dir}:${pin.id}`;
+                      const activeMods = activeInspectorNode.pinModifiers[modKey] ?? [];
+                      return (
+                        <div key={modKey} className="space-y-1.5">
+                          <div className="flex items-center justify-between font-mono text-[11px]">
+                            <span className="font-semibold text-[#141517]">
+                              {pin.dir === "in" ? "Input" : "Output"}: {pin.label}
+                            </span>
+                            <span className="text-[#52555C]">
+                              {activeMods.length} active
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                            {PIN_MODIFIER_ORDER.map((mod) => {
+                              const on = activeMods.includes(mod.id);
+                              return (
+                                <button
+                                  key={mod.id}
+                                  type="button"
+                                  onClick={() =>
+                                    toggleNodePinModifier(
+                                      activeInspectorNode.id,
+                                      modKey,
+                                      mod.id
+                                    )
+                                  }
+                                  className={`flex min-h-[40px] items-center justify-between rounded-xl border px-2.5 py-1.5 text-left font-mono text-[11px] transition-colors ${
+                                    on
+                                      ? "border-[#059669] bg-[#059669]/12 font-semibold text-[#141517]"
+                                      : "border-[#141517]/12 bg-[#FAF9F5] text-[#52555C]"
+                                  }`}
+                                >
+                                  <span className="truncate">{mod.label}</span>
+                                  <span
+                                    className="ml-1.5 h-2.5 w-2.5 shrink-0 rounded-full border"
+                                    style={{
+                                      backgroundColor: on ? mod.color : "transparent",
+                                      borderColor: on ? mod.color : "#8A8D96",
+                                    }}
+                                  />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    }
+                  )}
+                </div>
+              )}
+
+              {/* Live Output Pears Stream */}
+              <div className="space-y-1.5 border-t border-[#141517]/10 pt-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#52555C]">
+                  Live Output Pears
+                </div>
+                <div
+                  data-lenis-prevent
+                  className="max-h-44 overflow-y-auto rounded-xl border border-[#141517]/10 bg-[#FAF9F5] p-2.5 font-mono text-[10.5px] leading-relaxed"
+                >
+                  {activeInspectorResult &&
+                  activeInspectorResult.samplePears.length > 0 ? (
+                    <div className="space-y-1">
+                      {activeInspectorResult.samplePears.map((entry, idx) => (
+                        <div key={`${entry.site}-${idx}`} className="break-words">
+                          <span className="text-[#059669]">{entry.site}</span>{" "}
+                          <span className="text-[#52555C]">
+                            {formatPearEntry(entry.site, entry.pear)
+                              .replace(entry.site, "")
+                              .trimStart()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : activeInspectorResult?.scalarPreview ? (
+                    <div className="text-[#141517]">
+                      Output: {activeInspectorResult.scalarPreview}
+                    </div>
+                  ) : (
+                    <div className="text-[#52555C]">No live Pears emitted yet.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Refactor Missions Progress Card */}
+          <div className="rounded-2xl border border-[#141517]/12 bg-white p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#059669]">
+                GH2 Refactor Missions
+              </span>
+              <span className="tabular-mono text-[10.5px] text-[#52555C]">
+                {missions.filter((m) => m.done).length}/3 Complete
+              </span>
+            </div>
+            <div className="space-y-2">
+              {missions.map((m) => (
+                <div key={m.id} className="flex items-start gap-2 text-xs">
+                  {m.done ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                  ) : (
+                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-[#8A8D96]" />
+                  )}
+                  <div>
+                    <div
+                      className={`font-semibold ${
+                        m.done ? "text-[#059669] line-through" : "text-[#141517]"
+                      }`}
+                    >
+                      {m.title}
+                    </div>
+                    <div className="text-[11px] text-[#52555C]">{m.hint}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Interactive Pan/Zoom Architectural Drafting Stage */}
       <div
         ref={viewportElRef}
         tabIndex={0}
         aria-label="Grasshopper 2 interactive node canvas"
+        data-lenis-prevent
         data-lenis-prevent-wheel={standalone || canvasFocused ? "" : undefined}
         onFocus={() => setCanvasFocused(true)}
         onBlur={(e) => {
@@ -1107,7 +1473,9 @@ export function GH2CanvasWorkspace({
           backgroundSize: `${gridStep}px ${gridStep}px, ${gridStep * 4}px ${gridStep * 4}px, ${gridStep * 4}px ${gridStep * 4}px`,
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
-        className={`relative flex-1 overflow-hidden ${cursorClass} select-none focus:outline-none`}
+        className={`${
+          mobileMode === "inspector" ? "hidden" : "flex-1"
+        } relative overflow-hidden touch-none ${cursorClass} select-none focus:outline-none`}
       >
         {/* Pan + Zoom Scaled Stage */}
         <div
@@ -1460,19 +1828,7 @@ export function GH2CanvasWorkspace({
               containerWidth={viewportSize.width}
               containerHeight={viewportSize.height}
               onToggleModifier={(mod: PinModifierId) => {
-                setNodes((prev) =>
-                  prev.map((n) => {
-                    if (n.id !== targetNode.id) return n;
-                    const existing = n.pinModifiers[modKey] ?? [];
-                    const next = existing.includes(mod)
-                      ? existing.filter((m) => m !== mod)
-                      : [...existing, mod];
-                    return {
-                      ...n,
-                      pinModifiers: { ...n.pinModifiers, [modKey]: next },
-                    };
-                  })
-                );
+                toggleNodePinModifier(targetNode.id, modKey, mod);
               }}
               onClose={() => setPinPopover(null)}
             />
@@ -1498,9 +1854,9 @@ export function GH2CanvasWorkspace({
           data-gh2-overlay
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto absolute bottom-3 left-3 z-30 flex flex-wrap items-center gap-2"
+          className="pointer-events-auto absolute bottom-3 left-3 z-30 flex flex-wrap items-center gap-2 pr-16 lg:pr-0"
         >
-          <div className="flex h-8 items-center gap-1 rounded-full border border-[#141517]/14 bg-white/92 px-2 font-mono text-[10.5px] shadow-xs backdrop-blur-sm">
+          <div className="flex h-9 lg:h-8 items-center gap-1 rounded-full border border-[#141517]/14 bg-white/92 px-2 font-mono text-[10.5px] shadow-xs backdrop-blur-sm">
             <button
               type="button"
               onClick={() => zoomAtCenter(zoom - 0.15)}
@@ -1531,6 +1887,35 @@ export function GH2CanvasWorkspace({
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => {
+              const rect = viewportElRef.current?.getBoundingClientRect();
+              const sx = rect ? rect.width * 0.35 : 40;
+              const sy = rect ? rect.height * 0.25 : 40;
+              setQuickSearch({
+                screenX: sx,
+                screenY: sy,
+                canvasX: Math.round((sx - pan.x) / zoom),
+                canvasY: Math.round((sy - pan.y) / zoom),
+              });
+            }}
+            className="inline-flex lg:hidden h-9 items-center gap-1 rounded-full border border-[#059669]/35 bg-white/95 px-3 font-mono text-[11px] font-semibold text-[#047857] shadow-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add</span>
+          </button>
+
+          {mobileMode === "canvas" && selectedNode && onSwitchToInspector && (
+            <button
+              type="button"
+              onClick={onSwitchToInspector}
+              className="inline-flex lg:hidden h-9 items-center gap-1.5 rounded-full bg-[#141517] px-3 font-mono text-[11px] font-semibold text-[#F4F3EE] shadow-xs"
+            >
+              <span>Inspect: {selectedNode.label} →</span>
+            </button>
+          )}
+
           {zoom >= 1.25 && (
             <span className="rounded-full border border-[#059669]/30 bg-[#059669]/12 px-2.5 py-1 font-mono text-[10px] font-semibold text-[#047857]">
               Zoomable UI Active
@@ -1550,14 +1935,16 @@ export function GH2CanvasWorkspace({
         </div>
       </div>
 
-      {/* Sleek Docked GH2 Inspector Strip */}
-      <GH2InspectorStrip
-        node={selectedNode}
-        result={selectedNode ? solveResult.nodeResults[selectedNode.id] : undefined}
-        collapsed={inspectorCollapsed}
-        onToggleCollapse={() => setInspectorCollapsed((v) => !v)}
-        onClose={() => setSelectedNodeId(null)}
-      />
+      {/* Sleek Docked GH2 Inspector Strip (Desktop only — mobile uses Inspector tab) */}
+      {mobileMode === "desktop" && (
+        <GH2InspectorStrip
+          node={selectedNode}
+          result={selectedNode ? solveResult.nodeResults[selectedNode.id] : undefined}
+          collapsed={inspectorCollapsed}
+          onToggleCollapse={() => setInspectorCollapsed((v) => !v)}
+          onClose={() => setSelectedNodeId(null)}
+        />
+      )}
     </div>
   );
 }

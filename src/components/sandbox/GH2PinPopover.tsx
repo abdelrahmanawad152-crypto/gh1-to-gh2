@@ -38,13 +38,15 @@ export function GH2PinPopover({
   onClose,
 }: GH2PinPopoverProps) {
   const ordered = sortPinModifiers(activeMods);
-  const maxX = Math.max(12, containerWidth - 304);
+  const popW = Math.min(292, Math.max(240, containerWidth - 24));
+  const maxX = Math.max(12, containerWidth - popW - 12);
   const maxY = Math.max(12, containerHeight - 310);
 
   return (
     <div
       role="dialog"
       data-gh2-overlay
+      data-lenis-prevent
       aria-label={`Pin Inspector for ${nodeLabel} ${pinLabel}`}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
@@ -52,8 +54,9 @@ export function GH2PinPopover({
       style={{
         left: `${Math.max(12, Math.min(anchorX, maxX))}px`,
         top: `${Math.max(12, Math.min(anchorY, maxY))}px`,
+        width: `${popW}px`,
       }}
-      className="absolute z-40 w-[292px] rounded-2xl border border-[#141517]/18 bg-[#FAF9F5]/98 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
+      className="absolute z-40 rounded-2xl border border-[#141517]/18 bg-[#FAF9F5]/98 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
     >
       <div className="flex items-start justify-between gap-2 border-b border-[#141517]/10 pb-2">
         <div>

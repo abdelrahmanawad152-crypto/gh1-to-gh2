@@ -178,7 +178,7 @@ export function Chapter3TopicAtlas({ topics }: { topics: TopicAtlasItem[] }) {
       id="gh2-topic-atlas"
       aria-labelledby="topic-atlas-heading"
       onPointerMove={updatePointerSheen}
-      className="liquid-glass-panel liquid-glass-sheen p-5 md:p-6 space-y-4"
+      className="liquid-glass-panel liquid-glass-sheen p-4 sm:p-5 md:p-6 space-y-4"
     >
       <ConceptHeader
         icon={<Grid3x3 className="h-3.5 w-3.5" />}
@@ -286,7 +286,7 @@ export function Chapter3TopicAtlas({ topics }: { topics: TopicAtlasItem[] }) {
             </button>
           </div>
 
-          <p className="text-xs leading-snug text-[#52555C] truncate">
+          <p className="text-xs leading-snug text-[#52555C] line-clamp-2 sm:truncate">
             {compactSummaryLine(selectedTopic.summary)}
           </p>
 
@@ -297,13 +297,13 @@ export function Chapter3TopicAtlas({ topics }: { topics: TopicAtlasItem[] }) {
               compact
             />
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
               <Link
                 href={`/docs/topic/${selectedTopic.slug}`}
-                className="inline-flex items-center gap-1 rounded-full bg-[#141517] px-3 py-1 font-mono text-[10.5px] font-semibold text-[#F4F3EE] hover:bg-[#059669] transition-colors"
+                className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#141517] px-3 py-1 font-mono text-[10.5px] font-semibold text-[#F4F3EE] hover:bg-[#059669] transition-colors"
               >
-                <span>/docs/topic/{selectedTopic.slug}</span>
-                <ArrowRight className="h-3 w-3" />
+                <span className="truncate">/docs/topic/{selectedTopic.slug}</span>
+                <ArrowRight className="h-3 w-3 shrink-0" />
               </Link>
               <AskHopperChip
                 question={`Explain the Grasshopper 2 topic "${selectedTopic.title}" for an experienced GH1 user.`}

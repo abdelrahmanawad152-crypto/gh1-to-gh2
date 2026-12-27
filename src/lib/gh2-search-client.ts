@@ -150,6 +150,7 @@ export async function searchGh2Client(
 }
 
 export function updatePointerSheen(e: React.PointerEvent<HTMLElement>) {
+  if (e.pointerType !== "mouse") return;
   const rect = e.currentTarget.getBoundingClientRect();
   const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
   const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;

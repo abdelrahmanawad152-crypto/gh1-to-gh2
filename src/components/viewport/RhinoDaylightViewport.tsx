@@ -6,6 +6,7 @@ import React, {
   useImperativeHandle,
   useRef,
 } from "react";
+import { usePathname } from "next/navigation";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
@@ -48,6 +49,7 @@ interface RhinoDaylightViewportProps {
   enableZoom?: boolean;
   interactive?: boolean;
   choreographed?: boolean;
+  paused?: boolean;
   scrollMetricsRef?: React.RefObject<ScrollMetricsSnapshot>;
   cameraAzimuthOffset?: number;
   className?: string;
@@ -233,12 +235,16 @@ export const RhinoDaylightViewport = forwardRef<
     enableZoom = false,
     interactive = true,
     choreographed = false,
+    paused = false,
     scrollMetricsRef,
     cameraAzimuthOffset = 0,
     className = "",
   },
   ref
 ) {
+  const pathname = usePathname();
+  const isRouteAllowed = pathname === "/" || pathname.startsWith("/sandbox");
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -256,6 +262,9 @@ export const RhinoDaylightViewport = forwardRef<
   const interactiveRef = useRef(interactive);
   const enableZoomRef = useRef(enableZoom);
   const choreographedRef = useRef(choreographed);
+  const pausedRef = useRef(paused);
+  const routeAllowedRef = useRef(isRouteAllowed);
+  const syncLoopRef = useRef<(() => void) | null>(null);
   const scrollMetricsPtrRef = useRef(scrollMetricsRef);
   const userHasOrbitedRef = useRef(false);
   const prevInteractiveRef = useRef(interactive);
@@ -286,6 +295,12 @@ export const RhinoDaylightViewport = forwardRef<
     scrollMetricsPtrRef.current = scrollMetricsRef;
   }, [scrollMetricsRef]);
 
+  useEffect(() => {
+    pausedRef.current = paused;
+    routeAllowedRef.current = isRouteAllowed;
+    syncLoopRef.current?.();
+  }, [paused, isRouteAllowed]);
+
   // Initialize Three.js WebGL scene ONCE
   useEffect(() => {
     const container = containerRef.current;
@@ -303,12 +318,19 @@ export const RhinoDaylightViewport = forwardRef<
     camera.position.copy(DEFAULT_CAM_POS);
     cameraRef.current = camera;
 
+    const getTargetPixelRatio = () => {
+      const isMobile =
+        window.innerWidth < 768 ||
+        Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+      return isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    };
+
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: "high-performance",
       preserveDrawingBuffer: true,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(getTargetPixelRatio());
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
@@ -351,7 +373,8 @@ export const RhinoDaylightViewport = forwardRef<
     const sun = new THREE.DirectionalLight(0xfff4e0, 1.95);
     sun.position.set(22, 34, 18);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const shadowRes = window.innerWidth < 768 ? 1024 : 2048;
+    sun.shadow.mapSize.set(shadowRes, shadowRes);
     sun.shadow.camera.near = 4;
     sun.shadow.camera.far = 96;
     sun.shadow.camera.left = -22;
@@ -388,24 +411,8 @@ export const RhinoDaylightViewport = forwardRef<
     raycasterRef.current = new THREE.Raycaster();
 
     let visibleInViewport = true;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        visibleInViewport = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.02 }
-    );
-    observer.observe(container);
-
-    const resizeObserver = new ResizeObserver(() => {
-      if (!container || !rendererRef.current || !cameraRef.current) return;
-      const w = Math.max(1, container.clientWidth);
-      const h = Math.max(1, container.clientHeight);
-      sizeRef.current = { w, h };
-      cameraRef.current.aspect = w / h;
-      cameraRef.current.updateProjectionMatrix();
-      rendererRef.current.setSize(w, h);
-    });
-    resizeObserver.observe(container);
+    let rafId = 0;
+    let lastTime = performance.now();
 
     const prefersReducedMotion =
       typeof window !== "undefined" &&
@@ -416,12 +423,20 @@ export const RhinoDaylightViewport = forwardRef<
 
     const desiredCamPos = new THREE.Vector3();
     const desiredTarget = new THREE.Vector3(0, 8.4, 0);
-    let lastTime = performance.now();
-    let rafId = 0;
+
+    const canAnimate = () =>
+      !document.hidden &&
+      visibleInViewport &&
+      !pausedRef.current &&
+      routeAllowedRef.current &&
+      sizeRef.current.w > 1 &&
+      sizeRef.current.h > 1;
 
     const animate = (now: number) => {
-      rafId = window.requestAnimationFrame(animate);
-      if (!visibleInViewport) return;
+      if (!canAnimate()) {
+        rafId = 0;
+        return;
+      }
 
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
@@ -489,7 +504,7 @@ export const RhinoDaylightViewport = forwardRef<
         const targetOffsetX = isDesktop
           ? -0.08 * heroRightShift - 0.13 * ch2RightShift + 0.25 * p4
           : 0;
-        const targetOffsetY = isDesktop ? 0 : 0.22 * p4;
+        const targetOffsetY = 0;
 
         const vo = viewOffsetStateRef.current;
         vo.curX += (targetOffsetX - vo.curX) * dampAlpha;
@@ -549,11 +564,57 @@ export const RhinoDaylightViewport = forwardRef<
       }
 
       renderer.render(scene, camera);
+
+      if (canAnimate()) {
+        rafId = window.requestAnimationFrame(animate);
+      } else {
+        rafId = 0;
+      }
     };
-    rafId = window.requestAnimationFrame(animate);
+
+    const syncLoop = () => {
+      if (canAnimate()) {
+        if (!rafId) {
+          lastTime = performance.now();
+          rafId = window.requestAnimationFrame(animate);
+        }
+      } else if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    syncLoopRef.current = syncLoop;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        visibleInViewport = entries[0]?.isIntersecting ?? true;
+        syncLoop();
+      },
+      { threshold: 0.02 }
+    );
+    observer.observe(container);
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (!container || !rendererRef.current || !cameraRef.current) return;
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      sizeRef.current = { w, h };
+      cameraRef.current.aspect = w / h;
+      cameraRef.current.updateProjectionMatrix();
+      rendererRef.current.setPixelRatio(getTargetPixelRatio());
+      rendererRef.current.setSize(w, h);
+      syncLoop();
+    });
+    resizeObserver.observe(container);
+
+    document.addEventListener("visibilitychange", syncLoop);
+    syncLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      syncLoopRef.current = null;
+      document.removeEventListener("visibilitychange", syncLoop);
+      if (rafId) window.cancelAnimationFrame(rafId);
       observer.disconnect();
       resizeObserver.disconnect();
       controls.removeEventListener("start", onControlStart);

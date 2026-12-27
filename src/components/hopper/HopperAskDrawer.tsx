@@ -128,7 +128,10 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre className="overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed text-[#F4F3EE]">
+      <pre
+        data-lenis-prevent
+        className="overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed text-[#F4F3EE]"
+      >
         <code>{code}</code>
       </pre>
     </div>
@@ -586,109 +589,128 @@ export function HopperAskDrawer({
   if (!askDrawerOpen) return null;
 
   return (
-    <section
-      role="dialog"
-      aria-label="Ask Hopper AI Tutor"
-      className="fixed bottom-20 right-4 z-50 w-[min(450px,calc(100vw-2rem))] sm:right-6"
-    >
-      <div className="liquid-glass-drawer liquid-glass-refract-ring">
-        <div className="liquid-glass-drawer-inner flex max-h-[72vh] flex-col bg-white/88 border border-[#141517]/10 overflow-hidden">
-          {/* Header */}
-          <div className="border-b border-[#141517]/10 px-4 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="h-4 w-4 shrink-0 text-[#047857]" />
-                <span className="text-xs font-semibold text-[#141517] whitespace-nowrap">
-                  Ask Hopper
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium whitespace-nowrap ${
-                    serviceMode === "gemini-rag"
-                      ? "border-[#059669]/25 bg-[#059669]/10 text-[#047857]"
-                      : "border-[#D97706]/30 bg-[#D97706]/10 text-[#B45309]"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      serviceMode === "gemini-rag" ? "bg-[#059669]" : "bg-[#D97706]"
-                    }`}
-                  />
-                  <span>
-                    {serviceMode === "gemini-rag" ? "Gemini Live" : "Offline Docs"}
-                  </span>
-                </span>
-              </div>
+    <>
+      {/* Mobile Bottom Sheet Backdrop */}
+      <div
+        data-lenis-prevent
+        aria-hidden="true"
+        onClick={closeAskHopper}
+        className="fixed inset-0 z-50 bg-[#141517]/30 md:hidden"
+      />
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div
-                  role="group"
-                  aria-label="Hopper model selector"
-                  className="inline-flex items-center rounded-full border border-[#141517]/12 bg-[#F4F3EE]/85 p-0.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedModel("gemini-helium")}
-                    aria-pressed={selectedModel === "gemini-helium"}
-                    title="Smarter reasoning (gemini-helium · thinking_level: low)"
-                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
-                      selectedModel === "gemini-helium"
-                        ? "bg-[#047857] text-white shadow-xs"
-                        : "text-[#52555C] hover:text-[#141517]"
+      <section
+        role="dialog"
+        aria-label="Ask Hopper AI Tutor"
+        data-lenis-prevent
+        className="fixed inset-x-0 bottom-0 z-50 w-full animate-sheet-up md:inset-x-auto md:bottom-20 md:right-6 md:w-[min(450px,calc(100vw-3rem))] md:animate-none"
+      >
+        <div className="liquid-glass-drawer hopper-sheet-shell">
+          <div className="liquid-glass-drawer-inner flex h-[85dvh] max-h-[85dvh] flex-col bg-[#FAF9F5]/98 md:bg-white/88 border border-[#141517]/10 overflow-hidden md:h-auto md:max-h-[72vh]">
+            {/* Mobile Bottom Sheet Handle */}
+            <div
+              aria-hidden="true"
+              className="mx-auto mt-2.5 mb-0.5 h-1 w-10 shrink-0 rounded-full bg-[#141517]/20 md:hidden"
+            />
+
+            {/* Header */}
+            <div className="border-b border-[#141517]/10 px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sparkles className="h-4 w-4 shrink-0 text-[#047857]" />
+                  <span className="text-xs font-semibold text-[#141517] whitespace-nowrap">
+                    Ask Hopper
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium whitespace-nowrap ${
+                      serviceMode === "gemini-rag"
+                        ? "border-[#059669]/25 bg-[#059669]/10 text-[#047857]"
+                        : "border-[#D97706]/30 bg-[#D97706]/10 text-[#B45309]"
                     }`}
                   >
-                    Helium
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedModel("gemini-3.5-flash-lite")}
-                    aria-pressed={selectedModel === "gemini-3.5-flash-lite"}
-                    title="Instant replies (gemini-3.5-flash-lite)"
-                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
-                      selectedModel === "gemini-3.5-flash-lite"
-                        ? "bg-[#141517] text-[#F4F3EE] shadow-xs"
-                        : "text-[#52555C] hover:text-[#141517]"
-                    }`}
-                  >
-                    Flash-Lite
-                  </button>
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        serviceMode === "gemini-rag" ? "bg-[#059669]" : "bg-[#D97706]"
+                      }`}
+                    />
+                    <span>
+                      {serviceMode === "gemini-rag" ? "Gemini Live" : "Offline Docs"}
+                    </span>
+                  </span>
                 </div>
 
-                {messages.length > 1 && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div
+                    role="group"
+                    aria-label="Hopper model selector"
+                    className="inline-flex items-center rounded-full border border-[#141517]/12 bg-[#F4F3EE]/85 p-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedModel("gemini-helium")}
+                      aria-pressed={selectedModel === "gemini-helium"}
+                      title="Smarter reasoning (gemini-helium · thinking_level: low)"
+                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+                        selectedModel === "gemini-helium"
+                          ? "bg-[#047857] text-white shadow-xs"
+                          : "text-[#52555C] hover:text-[#141517]"
+                      }`}
+                    >
+                      Helium
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedModel("gemini-3.5-flash-lite")}
+                      aria-pressed={selectedModel === "gemini-3.5-flash-lite"}
+                      title="Instant replies (gemini-3.5-flash-lite)"
+                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+                        selectedModel === "gemini-3.5-flash-lite"
+                          ? "bg-[#141517] text-[#F4F3EE] shadow-xs"
+                          : "text-[#52555C] hover:text-[#141517]"
+                      }`}
+                    >
+                      Flash-Lite
+                    </button>
+                  </div>
+
+                  {messages.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setMessages([INITIAL_WELCOME_MESSAGE])}
+                      title="Reset conversation thread"
+                      aria-label="Reset conversation thread"
+                      className="inline-flex h-8 w-8 md:h-7 md:w-7 items-center justify-center rounded-full text-[#52555C] hover:bg-[#141517]/10 hover:text-[#141517]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setMessages([INITIAL_WELCOME_MESSAGE])}
-                    title="Reset conversation thread"
-                    aria-label="Reset conversation thread"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#52555C] hover:bg-[#141517]/10 hover:text-[#141517]"
+                    onClick={closeAskHopper}
+                    aria-label="Close Ask Hopper drawer"
+                    className="inline-flex h-8 w-8 md:h-7 md:w-7 items-center justify-center rounded-full text-[#52555C] hover:bg-[#141517]/10 hover:text-[#141517]"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={closeAskHopper}
-                  aria-label="Close Ask Hopper drawer"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#52555C] hover:bg-[#141517]/10 hover:text-[#141517]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                </div>
+              </div>
+
+              <div className="mt-1 flex items-center justify-between gap-2 pl-6">
+                <div className="tabular-mono truncate text-[10px] text-[#52555C]">
+                  Context: {contextLine}
+                </div>
+                <span className="tabular-mono shrink-0 text-[9.5px] font-medium text-[#047857]">
+                  {selectedModel === "gemini-helium"
+                    ? "gemini-helium · low"
+                    : "gemini-3.5-flash-lite · instant"}
+                </span>
               </div>
             </div>
 
-            <div className="mt-1 flex items-center justify-between gap-2 pl-6">
-              <div className="tabular-mono truncate text-[10px] text-[#52555C]">
-                Context: {contextLine}
-              </div>
-              <span className="tabular-mono shrink-0 text-[9.5px] font-medium text-[#047857]">
-                {selectedModel === "gemini-helium"
-                  ? "gemini-helium · low"
-                  : "gemini-3.5-flash-lite · instant"}
-              </span>
-            </div>
-          </div>
-
-          {/* Messages */}
-          <div className="flex-1 space-y-3 overflow-y-auto px-3.5 py-3">
+            {/* Messages */}
+            <div
+              data-lenis-prevent
+              className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-3.5 py-3"
+            >
             {messages.map((m) => (
               <div
                 key={m.id}
@@ -787,7 +809,10 @@ export function HopperAskDrawer({
           </div>
 
           {/* Chapter-aware suggested pills */}
-          <div className="flex gap-1.5 overflow-x-auto border-t border-[#141517]/10 px-3.5 py-2">
+          <div
+            data-lenis-prevent
+            className="flex gap-1.5 overflow-x-auto no-scrollbar border-t border-[#141517]/10 px-3.5 py-2"
+          >
             {suggestions.map((q) => (
               <button
                 key={q}
@@ -810,7 +835,7 @@ export function HopperAskDrawer({
               setInput("");
               void askQuestion(next);
             }}
-            className="flex items-center gap-2 border-t border-[#141517]/10 bg-white/85 px-3 py-2.5"
+            className="flex items-center gap-2 border-t border-[#141517]/10 bg-white/85 px-3 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-2.5"
           >
             <input
               ref={inputRef}
@@ -818,13 +843,13 @@ export function HopperAskDrawer({
               onChange={(e) => setInput(e.target.value)}
               maxLength={1200}
               placeholder="Ask about GH1 habits, Display Rules, C# Pick Pears..."
-              className="w-full bg-transparent px-1 text-xs text-[#141517] placeholder:text-[#52555C] focus:outline-none"
+              className="w-full bg-transparent px-1 text-[15px] md:text-xs text-[#141517] placeholder:text-[#52555C] focus:outline-none"
             />
             <button
               type="submit"
               disabled={!input.trim() || busy}
               aria-label="Send question to Hopper"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white disabled:opacity-40 hover:bg-[#065f46]"
+              className="inline-flex h-9 w-9 md:h-7 md:w-7 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white disabled:opacity-40 hover:bg-[#065f46]"
             >
               <Send className="h-3.5 w-3.5" />
             </button>
@@ -832,5 +857,6 @@ export function HopperAskDrawer({
         </div>
       </div>
     </section>
+    </>
   );
 }

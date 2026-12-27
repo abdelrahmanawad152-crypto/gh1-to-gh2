@@ -275,13 +275,13 @@ export function Chapter3InterfaceSection({
     <section
       ref={(el) => registerBeat("ch3-interface", el)}
       aria-labelledby="ch3-heading"
-      className="relative bg-transparent px-6 py-20 md:px-12"
+      className="relative bg-transparent px-4 sm:px-6 py-12 md:py-20 md:px-12"
     >
       <div className="mx-auto max-w-5xl space-y-6">
         {/* Interactive 6-Tab Chapter 3 Interface & Workflow Workbench */}
         <div
           onPointerMove={updatePointerSheen}
-          className="liquid-glass-panel liquid-glass-sheen p-5 md:p-6 space-y-5"
+          className="liquid-glass-panel liquid-glass-sheen p-4 sm:p-5 md:p-6 space-y-5"
         >
           <ConceptHeader
             size="lg"
@@ -412,7 +412,7 @@ export function Chapter3InterfaceSection({
                   </label>
                 </div>
 
-                <div className="flex min-h-[205px] items-center justify-center rounded-2xl border border-[#141517]/12 bg-white/30 p-5">
+                <div className="flex min-h-[205px] items-center justify-center overflow-hidden rounded-2xl border border-[#141517]/12 bg-white/30 p-5">
                   <div
                     style={{ transform: `scale(${(0.76 + (zoomPct - 65) / 360).toFixed(3)})` }}
                     className="w-full max-w-[330px] rounded-[16px] border border-[#141517]/20 bg-[#F4F3EE] p-1 shadow-sm transition-transform duration-150"
@@ -488,11 +488,12 @@ export function Chapter3InterfaceSection({
                 onAsk={openAskHopper}
               />
 
-              <svg
-                viewBox="0 0 700 124"
-                className="w-full rounded-2xl border border-[#141517]/12 bg-white/35"
-                aria-label="GH1 Panel splitting into three typed GH2 widgets: Panel, Value, and Text Input"
-              >
+              <div data-lenis-prevent className="max-w-full overflow-x-auto">
+                <svg
+                  viewBox="0 0 700 124"
+                  className="w-full min-w-[520px] rounded-2xl border border-[#141517]/12 bg-white/35"
+                  aria-label="GH1 Panel splitting into three typed GH2 widgets: Panel, Value, and Text Input"
+                >
                 <g transform="translate(18, 34)">
                   <rect
                     x="0"
@@ -546,6 +547,7 @@ export function Chapter3InterfaceSection({
                   </text>
                 </g>
               </svg>
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex flex-wrap gap-1.5">
@@ -646,7 +648,7 @@ export function Chapter3InterfaceSection({
 
                 <div
                   onPointerMove={updatePointerSheen}
-                  className="liquid-glass-drawer liquid-glass-sheen liquid-glass-refract-ring"
+                  className="liquid-glass-drawer liquid-glass-sheen"
                 >
                   <div className="liquid-glass-drawer-inner bg-white/18 border border-[#141517]/8 p-4 space-y-3">
                     <div className="flex items-center justify-between">
@@ -928,11 +930,14 @@ export function Chapter3InterfaceSection({
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-2xl border border-[#D97706]/35 bg-white/30 p-3.5 space-y-1.5">
+                <div className="min-w-0 rounded-2xl border border-[#D97706]/35 bg-white/30 p-3.5 space-y-1.5">
                   <div className="tabular-mono text-[10px] font-semibold uppercase tracking-wider text-[#B45309]">
                     GH1 RunScript + UserDict
                   </div>
-                  <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-[#52555C]">
+                  <pre
+                    data-lenis-prevent
+                    className="overflow-x-auto font-mono text-[11px] leading-relaxed text-[#52555C]"
+                  >
 {`private void RunScript(Brep geo, int floor, ref object A) {
   var copy = geo.DuplicateBrep();
   copy.UserDictionary.Set("Floor", floor);
@@ -941,7 +946,7 @@ export function Chapter3InterfaceSection({
                   </pre>
                 </div>
 
-                <div className="rounded-2xl border border-[#059669]/40 bg-white/55 p-3.5 space-y-1.5">
+                <div className="min-w-0 rounded-2xl border border-[#059669]/40 bg-white/55 p-3.5 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="tabular-mono text-[10px] font-semibold uppercase tracking-wider text-[#059669]">
                       GH2 {scriptLang === "csharp" ? "C#" : "Python 3"} · Breakpoints
@@ -950,34 +955,36 @@ export function Chapter3InterfaceSection({
                       {breakpoints.length} active
                     </span>
                   </div>
-                  <div className="space-y-0.5 font-mono text-[11px] leading-relaxed">
-                    {scriptLines.map((line, idx) => {
-                      const lineNo = idx + 1;
-                      const hasBp = breakpoints.includes(lineNo);
-                      return (
-                        <div
-                          key={`${scriptLang}-${scriptMode}-${lineNo}`}
-                          className={`flex items-start gap-2 rounded px-1.5 py-0.5 ${
-                            hasBp ? "bg-[#DC2626]/8" : ""
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleBreakpoint(lineNo)}
-                            aria-label={`Toggle breakpoint on line ${lineNo}`}
-                            className="tabular-mono flex w-7 shrink-0 items-center justify-end gap-1 text-[10px] text-[#52555C] hover:text-[#DC2626]"
+                  <div data-lenis-prevent className="max-w-full overflow-x-auto">
+                    <div className="min-w-max space-y-0.5 font-mono text-[11px] leading-relaxed">
+                      {scriptLines.map((line, idx) => {
+                        const lineNo = idx + 1;
+                        const hasBp = breakpoints.includes(lineNo);
+                        return (
+                          <div
+                            key={`${scriptLang}-${scriptMode}-${lineNo}`}
+                            className={`flex items-start gap-2 rounded px-1.5 py-0.5 ${
+                              hasBp ? "bg-[#DC2626]/8" : ""
+                            }`}
                           >
-                            <span
-                              className={`h-2 w-2 rounded-full ${
-                                hasBp ? "bg-[#DC2626]" : "bg-transparent"
-                              }`}
-                            />
-                            {lineNo}
-                          </button>
-                          <code className="whitespace-pre text-[#141517]">{line}</code>
-                        </div>
-                      );
-                    })}
+                            <button
+                              type="button"
+                              onClick={() => toggleBreakpoint(lineNo)}
+                              aria-label={`Toggle breakpoint on line ${lineNo}`}
+                              className="tabular-mono flex w-7 shrink-0 items-center justify-end gap-1 text-[10px] text-[#52555C] hover:text-[#DC2626]"
+                            >
+                              <span
+                                className={`h-2 w-2 rounded-full ${
+                                  hasBp ? "bg-[#DC2626]" : "bg-transparent"
+                                }`}
+                              />
+                              {lineNo}
+                            </button>
+                            <code className="whitespace-pre text-[#141517]">{line}</code>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>

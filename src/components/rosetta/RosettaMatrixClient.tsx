@@ -49,15 +49,15 @@ export function RosettaMatrixClient({
   };
 
   return (
-    <main id="main-content" className="drafting-plane min-h-screen px-6 pt-28 pb-28 md:px-12">
-      <div className="mx-auto max-w-6xl space-y-10">
+    <main id="main-content" className="drafting-plane min-h-screen px-4 sm:px-6 pt-20 md:pt-28 pb-24 md:pb-28 md:px-12">
+      <div className="mx-auto max-w-6xl space-y-8 md:space-y-10">
         {/* Header */}
         <header className="flex flex-wrap items-end justify-between gap-6 border-b border-[#141517]/12 pb-8">
           <div className="max-w-3xl space-y-3">
             <span className="tabular-mono text-[11px] uppercase tracking-[0.14em] text-[#059669]">
               GH1 → GH2 TRANSLATION MATRIX · {entries.length} CURATED PATTERNS
             </span>
-            <h1 className="text-4xl md:text-6xl font-semibold tracking-[-0.035em] text-[#141517]">
+            <h1 className="text-[clamp(2rem,6vw,3.75rem)] font-semibold tracking-[-0.035em] text-[#141517]">
               The Rosetta Stone
             </h1>
             <p className="text-sm md:text-base leading-relaxed text-[#52555C]">
@@ -96,14 +96,14 @@ export function RosettaMatrixClient({
 
         {/* Search + Category Filter Strip */}
         <section aria-label="Filter Rosetta mappings" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="relative w-full max-w-md">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-4">
+            <div className="relative w-full md:max-w-md">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#059669]" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter GH1 nodes, Pin Modifiers, Display Rules, Shout..."
-                className="w-full rounded-full border border-[#141517]/15 bg-white/80 py-2.5 pl-10 pr-4 text-sm text-[#141517] placeholder:text-[#52555C] focus:border-[#059669] focus:outline-none"
+                className="w-full rounded-full border border-[#141517]/15 bg-white/80 py-2.5 pl-10 pr-4 text-base sm:text-sm text-[#141517] placeholder:text-[#52555C] focus:border-[#059669] focus:outline-none"
               />
             </div>
             <span className="tabular-mono text-xs text-[#52555C]">
@@ -111,7 +111,10 @@ export function RosettaMatrixClient({
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div
+            data-lenis-prevent
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap"
+          >
             {categories.map((cat) => {
               const active = selectedCategory === cat.name;
               return (
@@ -119,7 +122,7 @@ export function RosettaMatrixClient({
                   key={cat.name}
                   type="button"
                   onClick={() => setSelectedCategory(cat.name)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                     active
                       ? "border-[#047857] bg-[#047857] text-white"
                       : "border-[#141517]/14 bg-[#F4F3EE] text-[#52555C] hover:border-[#059669]/40 hover:text-[#141517]"
@@ -139,7 +142,7 @@ export function RosettaMatrixClient({
             {filtered.map((entry) => (
               <article
                 key={entry.id}
-                className="flex flex-col justify-between border border-[#141517]/14 bg-[#F4F3EE] p-5 transition-colors hover:border-[#059669]/50"
+                className="flex min-w-0 flex-col justify-between border border-[#141517]/14 bg-[#F4F3EE] p-4 sm:p-5 transition-colors hover:border-[#059669]/50 break-words"
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -200,8 +203,11 @@ export function RosettaMatrixClient({
             ))}
           </div>
         ) : (
-          <div className="overflow-x-auto border border-[#141517]/14 bg-[#F4F3EE]">
-            <table className="w-full border-collapse text-left text-xs">
+          <div
+            data-lenis-prevent
+            className="max-w-full overflow-x-auto rounded-xl border border-[#141517]/14 bg-[#F4F3EE]"
+          >
+            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#141517]/15 bg-[#EAE8E1]/60 font-mono text-[10px] uppercase tracking-[0.12em] text-[#52555C]">
                   <th className="px-4 py-3">Category</th>

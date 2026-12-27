@@ -19,7 +19,7 @@ export function ConceptEquationPill({
 }: ConceptEquationPillProps) {
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[#141517]/12 bg-white/70 font-mono ${
+      className={`inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-[#141517]/12 bg-white/70 font-mono ${
         compact ? "px-2.5 py-0.5 text-[10px]" : "px-3 py-1 text-[11px]"
       }`}
     >
@@ -119,10 +119,10 @@ export function ConceptHeader({
 }: ConceptHeaderProps) {
   const headingClass =
     size === "lg"
-      ? "text-2xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#141517]"
+      ? "text-[clamp(1.5rem,4.5vw,2.35rem)] font-semibold leading-[1.12] tracking-[-0.03em] text-[#141517]"
       : size === "sm"
-      ? "text-lg font-semibold tracking-[-0.025em] text-[#141517]"
-      : "text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-[#141517]";
+      ? "text-[clamp(1.05rem,2.5vw,1.25rem)] font-semibold leading-[1.2] tracking-[-0.025em] text-[#141517]"
+      : "text-[clamp(1.25rem,3.2vw,1.65rem)] font-semibold leading-[1.18] tracking-[-0.025em] text-[#141517]";
 
   return (
     <div className="space-y-2.5 border-b border-[#141517]/10 pb-4">

@@ -99,14 +99,14 @@ export function DocsBrowserClient({
   const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
-    <main id="main-content" className="drafting-plane min-h-screen px-6 pt-28 pb-28 md:px-12">
+    <main id="main-content" className="drafting-plane min-h-screen px-4 sm:px-6 pt-20 md:pt-28 pb-24 md:pb-28 md:px-12">
       <div className="mx-auto max-w-6xl space-y-8">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141517]/12 pb-8">
           <div className="max-w-3xl space-y-2.5">
             <span className="tabular-mono text-[11px] uppercase tracking-[0.14em] text-[#059669]">
               OFFICIAL RHINO 9.4 GRASSHOPPER 2 DOCUMENTATION
             </span>
-            <h1 className="text-4xl md:text-6xl font-semibold tracking-[-0.035em] text-[#141517]">
+            <h1 className="text-[clamp(2rem,6vw,3.75rem)] font-semibold tracking-[-0.035em] text-[#141517]">
               GH2 Docs Archive
             </h1>
             <p className="text-sm md:text-base leading-relaxed text-[#52555C]">
@@ -126,14 +126,14 @@ export function DocsBrowserClient({
 
         {/* Search + Category Tabs */}
         <section aria-label="Filter documentation" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="relative w-full max-w-lg">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-4">
+            <div className="relative w-full md:max-w-lg">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#059669]" />
               <input
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
                 placeholder="Search all 2,031 topics, specs, and terms (e.g., Meta Data, Shout, Isovist)..."
-                className="w-full rounded-full border border-[#141517]/15 bg-white/85 py-2.5 pl-10 pr-4 text-sm text-[#141517] placeholder:text-[#52555C] focus:border-[#059669] focus:outline-none"
+                className="w-full rounded-full border border-[#141517]/15 bg-white/85 py-2.5 pl-10 pr-4 text-base sm:text-sm text-[#141517] placeholder:text-[#52555C] focus:border-[#059669] focus:outline-none"
               />
             </div>
 
@@ -153,7 +153,10 @@ export function DocsBrowserClient({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div
+            data-lenis-prevent
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap"
+          >
             {(
               [
                 { id: "all", label: "All Docs", count: total },
@@ -171,7 +174,7 @@ export function DocsBrowserClient({
                     setCategory(tab.id);
                     setPage(1);
                   }}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? "border-[#141517] bg-[#141517] text-[#F4F3EE]"
                       : "border-[#141517]/15 bg-[#F4F3EE] text-[#52555C] hover:border-[#059669] hover:text-[#141517]"
@@ -209,13 +212,13 @@ export function DocsBrowserClient({
                   </span>
                   <Link
                     href={`/docs/${doc.category}/${doc.slug}`}
-                    className="inline-flex items-center gap-1.5 text-base font-semibold tracking-tight text-[#141517] hover:text-[#059669]"
+                    className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-base font-semibold tracking-tight text-[#141517] hover:text-[#059669] break-words"
                   >
                     <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#059669]" />
-                    <span>{doc.title}</span>
+                    <span className="break-words">{doc.title}</span>
                   </Link>
                 </div>
-                <p className="line-clamp-2 text-xs leading-relaxed text-[#52555C]">
+                <p className="line-clamp-2 break-words text-xs leading-relaxed text-[#52555C]">
                   {doc.summary}
                 </p>
               </div>

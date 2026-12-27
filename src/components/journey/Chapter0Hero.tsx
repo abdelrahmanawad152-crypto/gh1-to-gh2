@@ -403,9 +403,11 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
           </p>
 
           {/* Animated Open-Air Architectural SVG Backdrop: Amber Spaghetti -> 3 Emerald Primitives */}
-          <div className="w-full max-w-3xl pt-1">
+          <div className="aspect-[780/136] w-full max-w-3xl pt-1">
             <svg
               viewBox="0 -8 780 136"
+              width={780}
+              height={136}
               className="h-auto w-full max-w-full select-none"
               aria-label="Animated GH1 wire spaghetti cluster untangling into three clean GH2 primitives"
             >
@@ -877,7 +879,7 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
           onPointerMove={updatePointerSheen}
           className="liquid-glass-perch liquid-glass-sheen liquid-glass-refract-ring mx-auto w-full max-w-2xl"
         >
-          <div className="liquid-glass-perch-inner border border-white/65 bg-white/24 p-4 sm:p-7 space-y-5">
+          <div className="liquid-glass-perch-inner border border-white/75 bg-[var(--lg-bg-elevated)] p-4 sm:p-7 space-y-5">
             {/* Top: Crystal Pedestal + Hopper Intro */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-4">
@@ -939,9 +941,8 @@ export function Chapter0Hero({ totalDocs }: { totalDocs: number }) {
                 style={{
                   transformStyle: "preserve-3d",
                   transform: trickFlipped ? "rotateX(180deg)" : "rotateX(0deg)",
-                  transition: "transform 820ms cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
-                className="relative h-full w-full"
+                className="hopper-flip-inner relative h-full w-full"
               >
                 {/* Front Face: Amber GH1 */}
                 <div

@@ -163,7 +163,9 @@ export function Chapter1PearsDiagram() {
             <div data-lenis-prevent className="relative max-w-full overflow-x-auto min-w-0">
               <svg
                 viewBox="0 0 760 306"
-                className="w-full min-w-[520px] max-w-3xl select-none"
+                width={760}
+                height={306}
+                className="aspect-[760/306] h-auto w-full min-w-[520px] max-w-3xl select-none"
                 aria-label="Diagram morphing parallel GH1 trees into atomic GH2 Pears"
               >
                 {/* Left: GH1 Parallel Trees */}

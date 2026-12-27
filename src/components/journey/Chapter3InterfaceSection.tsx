@@ -650,7 +650,7 @@ export function Chapter3InterfaceSection({
                   onPointerMove={updatePointerSheen}
                   className="liquid-glass-drawer liquid-glass-sheen"
                 >
-                  <div className="liquid-glass-drawer-inner bg-white/18 border border-[#141517]/8 p-4 space-y-3">
+                  <div className="liquid-glass-drawer-inner bg-[var(--lg-bg-elevated)] border border-white/75 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="tabular-mono text-[10px] uppercase tracking-[0.12em] text-[#059669]">

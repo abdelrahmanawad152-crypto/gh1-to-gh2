@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
@@ -5,6 +6,36 @@ import { getDocByCategoryAndSlug } from "@/lib/gh2-docs-server";
 import { DocAskHopperButton } from "@/components/docs/DocAskHopperButton";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ category: string; slug: string }>;
+}): Promise<Metadata> {
+  const { category, slug } = await params;
+  const result = getDocByCategoryAndSlug(category, slug);
+
+  if (!result) {
+    return {
+      title: "Documentation Page Not Found",
+      description:
+        "This Grasshopper 2 documentation entry was not found in the Rhino 9.4 index.",
+    };
+  }
+
+  const { doc } = result;
+  const cleanSummary = doc.summary.replace(/\s+/g, " ").trim().slice(0, 160);
+
+  return {
+    title: `${doc.title} (${doc.category.toUpperCase()})`,
+    description:
+      cleanSummary ||
+      `Official Rhino 9.4 Grasshopper 2 ${doc.category} reference for ${doc.title}.`,
+    alternates: {
+      canonical: `/docs/${doc.category}/${doc.slug}`,
+    },
+  };
+}
 
 type BodyBlock =
   | { type: "paragraph"; text: string }
@@ -55,14 +86,14 @@ export default async function DocDetailPage({
   const bodyBlocks = groupBodyBlocks(doc.body);
 
   return (
-    <main id="main-content" className="drafting-plane min-h-screen px-4 sm:px-6 pt-20 md:pt-28 pb-24 md:pb-28 md:px-12">
+    <main id="main-content" className="drafting-plane min-h-screen overflow-x-clip px-4 sm:px-6 pt-20 md:pt-24 pb-24 md:pb-28 md:px-12">
       <div className="mx-auto max-w-4xl space-y-8 md:space-y-10">
         {/* Breadcrumb */}
         <nav
           aria-label="Documentation breadcrumb"
           className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-xs text-[#52555C] break-words"
         >
-          <Link href="/docs" className="hover:text-[#059669]">
+          <Link href="/docs" className="transition-colors hover:text-[#059669]">
             Docs
           </Link>
           <span>/</span>
@@ -216,7 +247,7 @@ export default async function DocDetailPage({
           {prevDoc ? (
             <Link
               href={`/docs/${prevDoc.category}/${prevDoc.slug}`}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#52555C] hover:text-[#059669]"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#52555C] transition-colors hover:text-[#059669]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>{prevDoc.title}</span>
@@ -228,7 +259,7 @@ export default async function DocDetailPage({
           {nextDoc && (
             <Link
               href={`/docs/${nextDoc.category}/${nextDoc.slug}`}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#52555C] hover:text-[#059669]"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#52555C] transition-colors hover:text-[#059669]"
             >
               <span>{nextDoc.title}</span>
               <ArrowRight className="h-3.5 w-3.5" />

@@ -99,7 +99,7 @@ export function DocsBrowserClient({
   const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
-    <main id="main-content" className="drafting-plane min-h-screen px-4 sm:px-6 pt-20 md:pt-28 pb-24 md:pb-28 md:px-12">
+    <main id="main-content" className="drafting-plane min-h-screen overflow-x-clip px-4 sm:px-6 pt-20 md:pt-24 pb-24 md:pb-28 md:px-12">
       <div className="mx-auto max-w-6xl space-y-8">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141517]/12 pb-8">
           <div className="max-w-3xl space-y-2.5">
@@ -133,11 +133,11 @@ export function DocsBrowserClient({
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
                 placeholder="Search all 2,031 topics, specs, and terms (e.g., Meta Data, Shout, Isovist)..."
-                className="w-full rounded-full border border-[#141517]/15 bg-white/85 py-2.5 pl-10 pr-4 text-base sm:text-sm text-[#141517] placeholder:text-[#52555C] focus:border-[#059669] focus:outline-none"
+                className="w-full rounded-full border border-[#141517]/15 bg-white/85 py-2.5 pl-10 pr-4 text-base sm:text-sm text-[#141517] placeholder:text-[#52555C] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/25 focus:outline-none"
               />
             </div>
 
-            <div className="tabular-mono flex items-center gap-3 text-xs text-[#52555C]">
+            <div className="tabular-mono flex min-h-[24px] items-center gap-3 text-xs text-[#52555C]">
               <span>
                 {filtered.length.toLocaleString("en-US")} match
                 {filtered.length === 1 ? "" : "es"}

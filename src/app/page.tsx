@@ -1,9 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { Metadata } from "next";
 import { JourneyClient, type JourneyDocStats } from "@/components/journey/JourneyClient";
 import { getAllTopicAtlasItems } from "@/lib/gh2-docs-server";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "GH1 → GH2 · The Rhino 9 Grasshopper 2 Companion",
+  },
+  description:
+    "A tactile 5-minute unlearning journey for experienced Grasshopper 1 users moving to Rhino 9 Grasshopper 2: atomic Pears, # meta keys, 13 Pin Modifiers, 3D Display Rules, and live sandbox.",
+  alternates: {
+    canonical: "/",
+  },
+};
 
 function loadStats(): JourneyDocStats {
   const docsPath = path.join(process.cwd(), "data", "gh2-docs.json");

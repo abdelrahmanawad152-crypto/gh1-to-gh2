@@ -233,7 +233,7 @@ export function RosettaMatrixClient({
   return (
     <main
       id="main-content"
-      className="min-h-screen bg-[#F4F3EE] px-4 sm:px-6 md:px-10 lg:px-12 pt-20 md:pt-24 pb-24 md:pb-28"
+      className="min-h-screen overflow-x-clip bg-[#F4F3EE] px-4 sm:px-6 md:px-10 lg:px-12 pt-20 md:pt-24 pb-24 md:pb-28"
     >
       <div className="mx-auto max-w-6xl space-y-6 md:space-y-7">
         {/* 1. Editorial Header + Progress Tracker */}
@@ -312,7 +312,7 @@ export function RosettaMatrixClient({
                   onChange={(e) => setQuery(e.target.value)}
                   aria-label="Filter Rosetta Stone shifts"
                   placeholder="Type a GH1 habit: Clean Tree, Custom Preview, Anemone, UserDictionary..."
-                  className="w-full rounded-full border border-[rgba(20,21,23,0.1)] bg-[#FAF9F5]/90 py-2 pl-9 pr-24 text-base sm:text-[13.5px] text-[#141517] placeholder:text-[#8A8D96] focus:border-[#059669] focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                  className="w-full rounded-full border border-[rgba(20,21,23,0.1)] bg-[#FAF9F5]/90 py-2 pl-9 pr-24 text-base sm:text-[13.5px] text-[#141517] placeholder:text-[#8A8D96] focus:border-[#059669] focus:bg-white focus:ring-2 focus:ring-[#059669]/25 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
                   {query.trim().length > 0 && (

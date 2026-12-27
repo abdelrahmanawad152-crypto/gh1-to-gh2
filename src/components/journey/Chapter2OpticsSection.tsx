@@ -187,7 +187,7 @@ export function Chapter2OpticsSection() {
           <div className="liquid-glass-drawer">
             <div
               data-lenis-prevent
-              className="liquid-glass-drawer-inner bg-white/15 border border-[#141517]/8 p-3.5 space-y-2.5 lg:max-h-[calc(100vh-10.5rem)] lg:overflow-y-auto"
+              className="liquid-glass-drawer-inner bg-[var(--lg-bg-elevated)] border border-white/75 p-3.5 space-y-2.5 lg:max-h-[calc(100vh-10.5rem)] lg:overflow-y-auto"
             >
               {/* Compact Header */}
               <div className="space-y-2">
@@ -485,7 +485,7 @@ export function Chapter2OpticsSection() {
                       onChange={(e) => setCustomRules(e.target.value)}
                       spellCheck={false}
                       data-lenis-prevent
-                      className="w-full rounded-[14px] border border-[#141517]/14 bg-[#F4F3EE]/90 p-2 font-mono text-[11px] leading-relaxed text-[#141517] focus:border-[#059669] focus:outline-none"
+                      className="w-full rounded-[14px] border border-[#141517]/14 bg-[#F4F3EE]/90 p-2 font-mono text-[11px] leading-relaxed text-[#141517] focus:border-[#059669] focus-visible:ring-2 focus-visible:ring-[#059669]/40 focus:outline-none"
                     />
                   </div>
                 </div>

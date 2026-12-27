@@ -225,7 +225,9 @@ export function Chapter1ModifiersDiagram() {
           <div data-lenis-prevent className="max-w-full overflow-x-auto">
             <svg
               viewBox="0 0 760 100"
-              className="w-full min-w-[520px] max-w-4xl select-none"
+              width={760}
+              height={100}
+              className="aspect-[760/100] h-auto w-full min-w-[520px] max-w-4xl select-none"
               aria-label="5 GH1 utility nodes collapsing into inline GH2 pin modifier pips"
             >
               <line x1="16" y1="42" x2="544" y2="42" stroke="#D97706" strokeWidth="1.4" strokeDasharray="4 3" opacity="0.55" />

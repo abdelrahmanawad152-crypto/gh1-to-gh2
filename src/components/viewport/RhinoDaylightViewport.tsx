@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from "react";
 import { usePathname } from "next/navigation";
 import * as THREE from "three";
@@ -222,6 +223,239 @@ function formatMetaDotValue(pear: PearUserData, rawKey: string): string {
   return `${shortKey}:${String(val)}`;
 }
 
+function canCreateWebGLContext(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const probe = document.createElement("canvas");
+    return Boolean(
+      probe.getContext("webgl2") ||
+        probe.getContext("webgl") ||
+        probe.getContext("experimental-webgl")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function PavilionElevationFallback({
+  params,
+  status,
+  onRetry,
+}: {
+  params: PavilionParams;
+  status: "unavailable" | "context-lost";
+  onRetry: () => void;
+}) {
+  const floors = Math.max(3, Math.min(14, Math.round(params.floors)));
+  const louvers = Math.max(4, Math.min(14, Math.round(params.louversPerFloor / 2)));
+  const effectiveTwist = params.reverseTwist ? -params.twistDeg : params.twistDeg;
+  const baseY = 500;
+  const topY = 128;
+  const stepY = (baseY - topY) / Math.max(1, floors - 1);
+
+  return (
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#F4F3EE]">
+      <svg
+        viewBox="0 0 800 600"
+        preserveAspectRatio="xMidYMid slice"
+        className="h-full w-full select-none"
+        role="img"
+        aria-label="Architectural alabaster elevation of the twisting Grasshopper 2 pavilion"
+      >
+        <defs>
+          <pattern id="cplane-minor" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path
+              d="M 24 0 L 0 0 0 24"
+              fill="none"
+              stroke="rgba(20,21,23,0.045)"
+              strokeWidth="1"
+            />
+          </pattern>
+          <pattern id="cplane-major" width="120" height="120" patternUnits="userSpaceOnUse">
+            <rect width="120" height="120" fill="url(#cplane-minor)" />
+            <path
+              d="M 120 0 L 0 0 0 120"
+              fill="none"
+              stroke="rgba(20,21,23,0.09)"
+              strokeWidth="1.1"
+            />
+          </pattern>
+          <radialGradient id="daylight-halo" cx="50%" cy="46%" r="55%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="#F4F3EE" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        <rect width="800" height="600" fill="#F4F3EE" />
+        <rect width="800" height="600" fill="url(#cplane-major)" />
+        <rect width="800" height="600" fill="url(#daylight-halo)" />
+
+        {/* Rhino CPlane Ground Datum + +X Red / +Y Emerald Axes */}
+        <line x1="60" y1="514" x2="740" y2="514" stroke="#DC2626" strokeOpacity="0.7" strokeWidth="1.4" />
+        <line x1="400" y1="546" x2="462" y2="484" stroke="#059669" strokeOpacity="0.75" strokeWidth="1.4" />
+        <ellipse cx="400" cy="516" rx="190" ry="16" fill="rgba(20,21,23,0.07)" />
+
+        {/* Twisting Pavilion Architectural Elevation */}
+        {Array.from({ length: floors }).map((_, idx) => {
+          const t = idx / Math.max(1, floors - 1);
+          const scale = 1 - (1 - params.taper) * t;
+          const twistShift = Math.sin(((effectiveTwist * Math.PI) / 180) * t) * 26;
+          const slabW = 290 * scale * (params.planScale ?? 1);
+          const y = baseY - idx * stepY;
+          const x = 400 - slabW / 2 + twistShift;
+          const nextT = Math.min(1, (idx + 1) / Math.max(1, floors - 1));
+          const nextScale = 1 - (1 - params.taper) * nextT;
+          const nextTwistShift = Math.sin(((effectiveTwist * Math.PI) / 180) * nextT) * 26;
+          const coreW = slabW * 0.72;
+          const coreX = 400 - coreW / 2 + (twistShift + nextTwistShift) * 0.5;
+          const coreTopY = baseY - (idx + 1) * stepY;
+
+          return (
+            <g key={idx}>
+              {idx < floors - 1 && (
+                <>
+                  {/* Low-E Glazed Core */}
+                  <rect
+                    x={coreX}
+                    y={coreTopY + 6}
+                    width={coreW}
+                    height={Math.max(12, stepY - 6)}
+                    fill="rgba(189, 209, 204, 0.42)"
+                    stroke="#2C3038"
+                    strokeOpacity="0.35"
+                    strokeWidth="1"
+                  />
+
+                  {/* Timber Cedar Louver Fins */}
+                  {Array.from({ length: louvers }).map((__, lIdx) => {
+                    if (params.cullOddLouvers && lIdx % 2 === 1) return null;
+                    const u = (lIdx + 0.5) / louvers;
+                    const lxTop =
+                      400 - (290 * nextScale * (params.planScale ?? 1)) * 0.46 + nextTwistShift + u * (290 * nextScale * 0.92);
+                    const lxBot =
+                      x + slabW * 0.04 + u * (slabW * 0.92);
+                    return (
+                      <line
+                        key={lIdx}
+                        x1={lxBot}
+                        y1={y}
+                        x2={lxTop}
+                        y2={coreTopY + 7}
+                        stroke="#C58B52"
+                        strokeOpacity="0.82"
+                        strokeWidth={Math.max(1.5, 2.2 * (params.louverScale ?? 1))}
+                        strokeLinecap="round"
+                      />
+                    );
+                  })}
+                </>
+              )}
+
+              {/* Limestone Floor Slab */}
+              <rect
+                x={x}
+                y={y - 5}
+                width={slabW}
+                height={10}
+                rx="2"
+                fill="#E7E2D6"
+                stroke="#2C3038"
+                strokeOpacity="0.72"
+                strokeWidth="1.2"
+              />
+            </g>
+          );
+        })}
+
+        {/* Emerald Pear Axis Annotation */}
+        <circle cx="400" cy={topY - 24} r="6" fill="#059669" fillOpacity="0.2" stroke="#059669" strokeWidth="1.5" />
+        <circle cx="400" cy={topY - 24} r="2.2" fill="#059669" />
+        <line x1="400" y1={topY - 18} x2="400" y2={topY - 4} stroke="#059669" strokeDasharray="3 2" strokeWidth="1.2" />
+      </svg>
+
+      <div className="pointer-events-auto absolute bottom-4 right-4 flex items-center gap-2 rounded-full border border-[#141517]/12 bg-[#FAF9F5]/92 px-3 py-1.5 font-mono text-[10.5px] text-[#52555C] shadow-sm">
+        <span className="h-2 w-2 rounded-full bg-[#059669]" aria-hidden="true" />
+        <span>Architectural Elevation · WebGL Fallback</span>
+        {status === "context-lost" && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="ml-1 rounded-full bg-[#059669] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#047857]"
+          >
+            Retry 3D
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function applyPavilionStyling(
+  entries: ElementEntry[],
+  displayRules: string,
+  dispatchFilter: NonNullable<PavilionParams["dispatchFilter"]>,
+  wireframeGhost: boolean,
+  shadingMode: ShadingMode,
+  edgeHighlight: EdgeHighlightMode
+) {
+  for (const entry of entries) {
+    const evaluated = evaluateDisplayRules(displayRules, entry.pear);
+    const floorNum = entry.pear.meta["Building.Floor"];
+    const solarNum = entry.pear.meta["Solar.Radiation"];
+    const passesDispatch =
+      dispatchFilter === "all" ||
+      (dispatchFilter === "high-solar" && solarNum >= 60) ||
+      (dispatchFilter === "low-solar" && solarNum < 60) ||
+      (dispatchFilter === "upper-floors" && floorNum >= 4) ||
+      (dispatchFilter === "lower-floors" && floorNum < 4);
+
+    entry.mesh.visible = evaluated.visible && passesDispatch;
+
+    if (wireframeGhost) {
+      entry.material.color.set("#EAE8E1");
+      entry.material.transparent = true;
+      entry.material.opacity = 0.28;
+      entry.edgeMaterial.color.set("#8A8D96");
+      entry.edgeMaterial.opacity = 0.42;
+      continue;
+    }
+
+    entry.material.transparent = entry.pear.kind === "core";
+    entry.material.opacity = entry.pear.kind === "core" ? 0.78 : 1;
+
+    if (shadingMode === "thermal") {
+      entry.material.color.set(solarRadiationToHex(entry.pear.meta["Solar.Radiation"]));
+    } else if (shadingMode === "technical") {
+      entry.material.color.set("#F4F3EE");
+    } else {
+      entry.material.color.set(evaluated.colorHex);
+    }
+
+    const boostEdge =
+      edgeHighlight !== "all" && entry.edgeCategory === edgeHighlight;
+
+    if (boostEdge) {
+      entry.edgeMaterial.color.set(
+        edgeHighlight === "non-manifold"
+          ? "#DC2626"
+          : edgeHighlight === "naked"
+          ? "#D97706"
+          : edgeHighlight === "trimmed"
+          ? "#059669"
+          : "#141517"
+      );
+      entry.edgeMaterial.opacity = 0.98;
+    } else {
+      entry.edgeMaterial.color.set(
+        shadingMode === "technical" ? "#141517" : "#2C3038"
+      );
+      const baseOpacity = Math.min(1, 0.38 + evaluated.stroke * 0.25);
+      entry.edgeMaterial.opacity =
+        edgeHighlight === "all" ? baseOpacity : baseOpacity * 0.32;
+    }
+  }
+}
+
 export const RhinoDaylightViewport = forwardRef<
   RhinoViewportHandle,
   RhinoDaylightViewportProps
@@ -245,6 +479,9 @@ export const RhinoDaylightViewport = forwardRef<
   const pathname = usePathname();
   const isRouteAllowed = pathname === "/" || pathname.startsWith("/sandbox");
 
+  const [webglStatus, setWebglStatus] = useState<"ok" | "unavailable" | "context-lost">("ok");
+  const [retrySeed, setRetrySeed] = useState(0);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -255,6 +492,7 @@ export const RhinoDaylightViewport = forwardRef<
   const elementsRef = useRef<ElementEntry[]>([]);
   const pickableRef = useRef<THREE.Mesh[]>([]);
   const raycasterRef = useRef<THREE.Raycaster | null>(null);
+  const reducedMotionRef = useRef(false);
 
   const targetRiseRef = useRef(riseProgress);
   const currentRiseRef = useRef(riseProgress);
@@ -301,10 +539,15 @@ export const RhinoDaylightViewport = forwardRef<
     syncLoopRef.current?.();
   }, [paused, isRouteAllowed]);
 
-  // Initialize Three.js WebGL scene ONCE
+  // Initialize Three.js WebGL scene ONCE (or on explicit retry after context loss)
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    if (!canCreateWebGLContext()) {
+      const t = window.setTimeout(() => setWebglStatus("unavailable"), 0);
+      return () => window.clearTimeout(t);
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf4f3ee);
@@ -325,11 +568,17 @@ export const RhinoDaylightViewport = forwardRef<
       return isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     };
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance",
-      preserveDrawingBuffer: true,
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: true,
+      });
+    } catch {
+      const t = window.setTimeout(() => setWebglStatus("unavailable"), 0);
+      return () => window.clearTimeout(t);
+    }
     renderer.setPixelRatio(getTargetPixelRatio());
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -346,6 +595,40 @@ export const RhinoDaylightViewport = forwardRef<
       : "auto";
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
+
+    let visibleInViewport = true;
+    let contextLost = false;
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const reducedQuery =
+      typeof window !== "undefined" && window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    reducedMotionRef.current = Boolean(reducedQuery?.matches);
+    const onReducedChange = () => {
+      reducedMotionRef.current = Boolean(reducedQuery?.matches);
+    };
+    reducedQuery?.addEventListener("change", onReducedChange);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      setWebglStatus("context-lost");
+    };
+
+    const onContextRestored = () => {
+      contextLost = false;
+      setWebglStatus("ok");
+      syncLoopRef.current?.();
+    };
+
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.copy(DEFAULT_TARGET);
@@ -410,21 +693,11 @@ export const RhinoDaylightViewport = forwardRef<
 
     raycasterRef.current = new THREE.Raycaster();
 
-    let visibleInViewport = true;
-    let rafId = 0;
-    let lastTime = performance.now();
-
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      Boolean(
-        window.matchMedia &&
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      );
-
     const desiredCamPos = new THREE.Vector3();
     const desiredTarget = new THREE.Vector3(0, 8.4, 0);
 
     const canAnimate = () =>
+      !contextLost &&
       !document.hidden &&
       visibleInViewport &&
       !pausedRef.current &&
@@ -440,7 +713,7 @@ export const RhinoDaylightViewport = forwardRef<
 
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      const dampAlpha = 1 - Math.exp(-8 * dt);
+      const dampAlpha = reducedMotionRef.current ? 0.35 : 1 - Math.exp(-8 * dt);
 
       const snapshot = scrollMetricsPtrRef.current?.current;
       const isChoreographed = choreographedRef.current && Boolean(snapshot);
@@ -456,7 +729,7 @@ export const RhinoDaylightViewport = forwardRef<
         const p3 = smooth01(0, 1, bp["ch3-interface"]);
         const p4 = smooth01(0.06, 0.56, bp["ch4-bridge"]);
 
-        const ambientBreath = prefersReducedMotion
+        const ambientBreath = reducedMotionRef.current
           ? 0
           : Math.sin((now * 0.001) * 0.24) * 0.09 * (1 - p4);
 
@@ -614,6 +887,9 @@ export const RhinoDaylightViewport = forwardRef<
     return () => {
       syncLoopRef.current = null;
       document.removeEventListener("visibilitychange", syncLoop);
+      reducedQuery?.removeEventListener("change", onReducedChange);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       if (rafId) window.cancelAnimationFrame(rafId);
       observer.disconnect();
       resizeObserver.disconnect();
@@ -635,7 +911,7 @@ export const RhinoDaylightViewport = forwardRef<
       pavilionGroupRef.current = null;
       dotsGroupRef.current = null;
     };
-  }, []);
+  }, [retrySeed]);
 
   // Synchronize interactive OrbitControls and wheel zoom cleanly without remounting WebGL
   useEffect(() => {
@@ -969,7 +1245,7 @@ export const RhinoDaylightViewport = forwardRef<
     elementsRef.current = entries;
     pickableRef.current = pickables;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [structKey]);
+  }, [structKey, retrySeed]);
 
   const dispatchFilter = params.dispatchFilter ?? "all";
   const wireframeGhost = Boolean(params.wireframeGhost);
@@ -978,63 +1254,15 @@ export const RhinoDaylightViewport = forwardRef<
 
   // Apply Display Rules, Dispatch Filter, Wireframe Ghost, Shading Mode, and Split Edge Highlight in-place (<1ms)
   useEffect(() => {
-    for (const entry of elementsRef.current) {
-      const evaluated = evaluateDisplayRules(displayRules, entry.pear);
-      const floorNum = entry.pear.meta["Building.Floor"];
-      const solarNum = entry.pear.meta["Solar.Radiation"];
-      const passesDispatch =
-        dispatchFilter === "all" ||
-        (dispatchFilter === "high-solar" && solarNum >= 60) ||
-        (dispatchFilter === "low-solar" && solarNum < 60) ||
-        (dispatchFilter === "upper-floors" && floorNum >= 4) ||
-        (dispatchFilter === "lower-floors" && floorNum < 4);
-
-      entry.mesh.visible = evaluated.visible && passesDispatch;
-
-      if (wireframeGhost) {
-        entry.material.color.set("#EAE8E1");
-        entry.material.transparent = true;
-        entry.material.opacity = 0.28;
-        entry.edgeMaterial.color.set("#8A8D96");
-        entry.edgeMaterial.opacity = 0.42;
-        continue;
-      }
-
-      entry.material.transparent = entry.pear.kind === "core";
-      entry.material.opacity = entry.pear.kind === "core" ? 0.78 : 1;
-
-      if (shadingMode === "thermal") {
-        entry.material.color.set(solarRadiationToHex(entry.pear.meta["Solar.Radiation"]));
-      } else if (shadingMode === "technical") {
-        entry.material.color.set("#F4F3EE");
-      } else {
-        entry.material.color.set(evaluated.colorHex);
-      }
-
-      const boostEdge =
-        edgeHighlight !== "all" && entry.edgeCategory === edgeHighlight;
-
-      if (boostEdge) {
-        entry.edgeMaterial.color.set(
-          edgeHighlight === "non-manifold"
-            ? "#DC2626"
-            : edgeHighlight === "naked"
-            ? "#D97706"
-            : edgeHighlight === "trimmed"
-            ? "#059669"
-            : "#141517"
-        );
-        entry.edgeMaterial.opacity = 0.98;
-      } else {
-        entry.edgeMaterial.color.set(
-          shadingMode === "technical" ? "#141517" : "#2C3038"
-        );
-        const baseOpacity = Math.min(1, 0.38 + evaluated.stroke * 0.25);
-        entry.edgeMaterial.opacity =
-          edgeHighlight === "all" ? baseOpacity : baseOpacity * 0.32;
-      }
-    }
-  }, [displayRules, shadingMode, edgeHighlight, structKey, dispatchFilter, wireframeGhost]);
+    applyPavilionStyling(
+      elementsRef.current,
+      displayRules,
+      dispatchFilter,
+      wireframeGhost,
+      shadingMode,
+      edgeHighlight
+    );
+  }, [displayRules, shadingMode, edgeHighlight, structKey, dispatchFilter, wireframeGhost, retrySeed]);
 
   // Render live 3D Dot From Meta sprites cleanly beside visible floor slabs
   useEffect(() => {
@@ -1120,6 +1348,17 @@ export const RhinoDaylightViewport = forwardRef<
       ref={containerRef}
       className={`relative h-full w-full select-none ${className}`}
       aria-label="Rhino 9 Daylight Architectural Viewport"
-    />
+    >
+      {webglStatus !== "ok" && (
+        <PavilionElevationFallback
+          params={params}
+          status={webglStatus}
+          onRetry={() => {
+            setWebglStatus("ok");
+            setRetrySeed((s) => s + 1);
+          }}
+        />
+      )}
+    </div>
   );
 });

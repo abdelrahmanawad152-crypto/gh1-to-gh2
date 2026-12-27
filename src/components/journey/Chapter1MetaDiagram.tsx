@@ -125,7 +125,9 @@ export function Chapter1MetaDiagram() {
             <div className="min-w-0 space-y-3">
               <svg
                 viewBox="0 0 540 250"
-                className="w-full max-w-2xl rounded-2xl border border-[#141517]/12 bg-white/30"
+                width={540}
+                height={250}
+                className="aspect-[540/250] h-auto w-full max-w-2xl rounded-2xl border border-[#141517]/12 bg-white/30"
                 aria-label="Interactive transformable metadata key visualization"
               >
                 <line x1="250" y1="20" x2="250" y2="236" stroke="rgba(20,21,23,0.08)" strokeWidth="1" />

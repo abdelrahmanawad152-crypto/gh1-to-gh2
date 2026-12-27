@@ -90,7 +90,9 @@ export function Chapter1WirelessLoopsDiagram() {
 
               <svg
                 viewBox="0 0 460 208"
-                className="w-full rounded-2xl border border-[#141517]/12 bg-white/30"
+                width={460}
+                height={208}
+                className="aspect-[460/208] h-auto w-full rounded-2xl border border-[#141517]/12 bg-white/30"
                 aria-label="Wire splitting into Shout and Listen wireless channel"
               >
                 {!isWireless && (
@@ -202,7 +204,9 @@ export function Chapter1WirelessLoopsDiagram() {
 
               <svg
                 viewBox="0 0 460 208"
-                className="w-full rounded-2xl border border-[#141517]/12 bg-white/30"
+                width={460}
+                height={208}
+                className="aspect-[460/208] h-auto w-full rounded-2xl border border-[#141517]/12 bg-white/30"
                 aria-label="Native GH2 Looping Cluster with Loop Repeats pin"
               >
                 <rect

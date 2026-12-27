@@ -143,21 +143,21 @@ function Chapter5SandboxSection({ stats }: { stats: JourneyDocStats }) {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/sandbox"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#141517]/18 px-4 py-2 text-xs font-semibold text-[#141517] hover:border-[#059669] hover:text-[#059669]"
+              className="tactile-control inline-flex items-center gap-1.5 rounded-full border border-[#141517]/18 bg-white/55 px-4 py-2 text-xs font-semibold text-[#141517] hover:border-[#059669] hover:text-[#047857]"
             >
               <span>Dedicated /sandbox</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               href="/rosetta"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#141517]/18 px-4 py-2 text-xs font-semibold text-[#141517] hover:border-[#059669] hover:text-[#059669]"
+              className="tactile-control inline-flex items-center gap-1.5 rounded-full border border-[#141517]/18 bg-white/55 px-4 py-2 text-xs font-semibold text-[#141517] hover:border-[#059669] hover:text-[#047857]"
             >
               <span>Rosetta Stone ({stats.rosetta})</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               href="/docs"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#141517] px-4 py-2 text-xs font-semibold text-[#F4F3EE] hover:bg-[#059669]"
+              className="tactile-control inline-flex items-center gap-1.5 rounded-full bg-[#141517] px-4 py-2 text-xs font-semibold text-[#F4F3EE] hover:bg-[#059669]"
             >
               <span>Browse All {stats.total.toLocaleString("en-US")} Docs</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -179,7 +179,7 @@ export function JourneyClient({
   return (
     <JourneyScrollProvider>
       <PersistentJourneyViewport />
-      <main id="main-content" className="relative z-10">
+      <main id="main-content" className="relative z-10 overflow-x-clip">
         <Chapter0Hero totalDocs={stats.total} />
         <Chapter1PearsDiagram />
         <Chapter1MetaDiagram />

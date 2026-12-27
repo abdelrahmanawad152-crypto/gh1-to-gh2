@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     "/docs/**": ["./data/**/*"],
     "/docs": ["./data/**/*"],
     "/rosetta": ["./data/**/*"],
+    "/sitemap.xml": ["./data/**/*"],
     "/": ["./data/**/*", "./public/data/rosetta-stone.json"],
   },
   turbopack: {

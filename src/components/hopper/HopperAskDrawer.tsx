@@ -583,7 +583,13 @@ export function HopperAskDrawer({
   }, [askDrawerOpen, pendingQuestion, clearPendingQuestion, askQuestion]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      Boolean(
+        window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      );
+    endRef.current?.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth" });
   }, [messages, busy]);
 
   if (!askDrawerOpen) return null;

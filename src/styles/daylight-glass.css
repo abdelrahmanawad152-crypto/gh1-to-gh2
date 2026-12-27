@@ -9,6 +9,7 @@ html[data-glass-density="clear"] {
   --gh2-emerald-soft: #10b981;
   --gh1-amber: #d97706;
   --wire-ink: #2c3038;
+  --ease-tactile: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Strict Concentric Geometry: R_inner = R_outer - Padding */
   --radius-drawer-outer: 28px;
@@ -23,25 +24,33 @@ html[data-glass-density="clear"] {
   --pad-node: 4px;
   --radius-node-inner: calc(var(--radius-node-outer) - var(--pad-node));
 
-  /* Plane 2 Liquid Glass — Clear Density (Default, WCAG AA tuned) */
-  --lg-bg: rgba(244, 243, 238, 0.52);
-  --lg-bg-elevated: rgba(244, 243, 238, 0.68);
+  /* Plane 2 Liquid Glass — Clear Density (Default, WCAG AA tuned over sunlit 3D) */
+  --lg-bg: rgba(244, 243, 238, 0.64);
+  --lg-bg-elevated: rgba(248, 247, 243, 0.78);
   --lg-blur: 18px;
   --lg-sat: 165%;
+  --lg-specular-rim: rgba(255, 255, 255, 0.75);
   --lg-rim: rgba(255, 255, 255, 0.88);
   --lg-border: rgba(20, 21, 23, 0.11);
-  --lg-shadow: 0 18px 42px -18px rgba(20, 21, 23, 0.16), 0 3px 10px -2px rgba(20, 21, 23, 0.06);
+  --lg-shadow:
+    0 0 0 1px var(--lg-border),
+    0 18px 42px -18px rgba(20, 21, 23, 0.16),
+    0 3px 10px -2px rgba(20, 21, 23, 0.06);
   --lg-inner-shadow: inset 1.5px 1.5px 0 var(--lg-rim), inset -1px -1px 0 rgba(20, 21, 23, 0.06);
 }
 
 html[data-glass-density="tinted"] {
-  --lg-bg: rgba(244, 243, 238, 0.78);
-  --lg-bg-elevated: rgba(248, 247, 243, 0.88);
+  --lg-bg: rgba(244, 243, 238, 0.84);
+  --lg-bg-elevated: rgba(248, 247, 243, 0.92);
   --lg-blur: 18px;
   --lg-sat: 165%;
+  --lg-specular-rim: rgba(255, 255, 255, 0.82);
   --lg-rim: rgba(255, 255, 255, 0.94);
   --lg-border: rgba(20, 21, 23, 0.16);
-  --lg-shadow: 0 18px 44px -16px rgba(20, 21, 23, 0.2), 0 4px 10px -2px rgba(20, 21, 23, 0.08);
+  --lg-shadow:
+    0 0 0 1px var(--lg-border),
+    0 18px 44px -16px rgba(20, 21, 23, 0.2),
+    0 4px 10px -2px rgba(20, 21, 23, 0.08);
   --lg-inner-shadow: inset 1.5px 1.5px 0 var(--lg-rim), inset -1px -1px 0 rgba(20, 21, 23, 0.08);
 }
 
@@ -66,8 +75,16 @@ html[data-glass-density="tinted"] {
   }
 
   :focus-visible {
-    outline: 2px solid #047857;
+    outline: 2px solid #059669;
     outline-offset: 2px;
+  }
+
+  button,
+  a,
+  [role="tab"] {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1));
   }
 }
 
@@ -100,13 +117,28 @@ html[data-glass-density="tinted"] {
   background: var(--lg-bg);
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
-  border: 1px solid var(--lg-border);
+  border: 1px solid var(--lg-specular-rim);
   box-shadow: var(--lg-inner-shadow), var(--lg-shadow);
   transition:
-    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.tactile-control {
+  transition:
+    color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 180ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.hopper-flip-inner {
+  transition: transform 820ms var(--ease-tactile, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .liquid-glass-panel {
@@ -353,7 +385,12 @@ html[data-glass-density="tinted"] {
   .liquid-glass-pill,
   .liquid-glass-drawer,
   .liquid-glass-perch,
-  .liquid-glass-panel {
+  .liquid-glass-panel,
+  .tactile-control,
+  .hopper-flip-inner,
+  button,
+  a,
+  [role="tab"] {
     transition: none !important;
   }
 }

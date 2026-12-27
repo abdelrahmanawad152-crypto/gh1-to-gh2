@@ -68,7 +68,7 @@ export function TopLiquidChrome({ onOpenSpotlight }: TopLiquidChromeProps) {
                 onOpenSpotlight();
               }}
               aria-label="Open Rosetta and GH2 Documentation Spotlight"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#141517]/12 bg-white/90 px-3 text-xs font-medium text-[#141517]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#141517]/12 bg-white/90 px-3 text-xs font-medium text-[#141517] hover:border-[#059669]/45 hover:text-[#047857]"
             >
               <Search className="h-4 w-4 text-[#059669]" />
               <kbd className="tabular-mono text-[10px] font-medium text-[#52555C]">
@@ -82,7 +82,7 @@ export function TopLiquidChrome({ onOpenSpotlight }: TopLiquidChromeProps) {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-sheet"
               aria-label="Toggle navigation menu"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#141517]/12 bg-white/90 text-[#141517]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#141517]/12 bg-white/90 text-[#141517] hover:border-[#059669]/45 hover:text-[#047857]"
             >
               {mobileMenuOpen ? (
                 <X className="h-4 w-4" />

@@ -120,14 +120,14 @@ export function SpotlightModal({ open, onClose }: SpotlightModalProps) {
     >
       <div className="liquid-glass-drawer w-full max-w-2xl">
         <div className="liquid-glass-drawer-inner bg-white/88 border border-[#141517]/10 overflow-hidden">
-          <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#141517]/10">
+          <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#141517]/10 focus-within:ring-1 focus-within:ring-[#059669]/40">
             <Search className="h-4 w-4 shrink-0 text-[#047857]" />
             <input
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search GH1 nodes, Meta Data, #, Pin Modifiers, Display Rules..."
-              className="w-full bg-transparent text-base sm:text-sm text-[#141517] placeholder:text-[#52555C] focus:outline-none"
+              className="w-full bg-transparent text-base sm:text-sm text-[#141517] placeholder:text-[#52555C] focus:outline-none focus-visible:outline-none"
             />
             <button
               type="button"

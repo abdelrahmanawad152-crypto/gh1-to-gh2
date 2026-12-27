@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { AppChromeProvider } from "@/components/chrome/AppChromeProvider";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -15,20 +16,18 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const SITE_TITLE = "GH1 → GH2 — The Rhino 9 Grasshopper 2 Companion";
+const SITE_TITLE = "GH1 → GH2 · The Rhino 9 Grasshopper 2 Companion";
 const SITE_DESCRIPTION =
   "An interactive companion for experienced Grasshopper 1 users moving to Grasshopper 2 in Rhino 9: scroll-driven 3D concepts, a live GH2 sandbox, a GH1→GH2 Rosetta Stone, and Hopper, an AI tutor grounded in 2,031 official docs.";
 
-// Absolute base for OpenGraph URLs: explicit override → Vercel production domain → local dev.
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "http://localhost:3000");
+const SITE_URL = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: SITE_TITLE,
+  title: {
+    default: SITE_TITLE,
+    template: "%s · GH1 → GH2",
+  },
   description: SITE_DESCRIPTION,
   applicationName: "GH1 → GH2",
   keywords: [
@@ -50,7 +49,7 @@ export const metadata: Metadata = {
     locale: "en_US",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },

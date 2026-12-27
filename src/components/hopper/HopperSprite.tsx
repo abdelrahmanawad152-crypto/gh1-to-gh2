@@ -177,15 +177,15 @@ export function HopperSprite({ mood, velocityRef, hovered }: HopperSpriteProps) 
 
     drawStatic();
 
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || mood === "nap") return;
+    const reducedQuery =
+      typeof window !== "undefined" && window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    if (reducedQuery?.matches || mood === "nap") return;
 
     let rafId = 0;
     const tick = (time: number) => {
-      if (document.hidden) {
+      if (document.hidden || reducedQuery?.matches) {
         rafId = 0;
         return;
       }
@@ -200,7 +200,7 @@ export function HopperSprite({ mood, velocityRef, hovered }: HopperSpriteProps) 
     };
 
     const syncLoop = () => {
-      if (document.hidden) {
+      if (document.hidden || reducedQuery?.matches) {
         if (rafId) {
           window.cancelAnimationFrame(rafId);
           rafId = 0;
@@ -211,9 +211,11 @@ export function HopperSprite({ mood, velocityRef, hovered }: HopperSpriteProps) 
     };
 
     document.addEventListener("visibilitychange", syncLoop);
+    reducedQuery?.addEventListener("change", syncLoop);
     syncLoop();
     return () => {
       document.removeEventListener("visibilitychange", syncLoop);
+      reducedQuery?.removeEventListener("change", syncLoop);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [mood, velocityRef]);

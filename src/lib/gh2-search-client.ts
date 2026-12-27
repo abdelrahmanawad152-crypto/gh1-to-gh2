@@ -10,8 +10,10 @@ export interface RosettaEntry {
   gh2: string;
   equation: string;
   why: string;
+  docId?: string;
   docCategory?: string;
   docQuery?: string;
+  keywords?: string;
 }
 
 export interface SearchDocItem {
@@ -119,7 +121,7 @@ export async function searchGh2Client(
     .filter((t) => (t.length >= 2 || t === "#") && !stopWords.has(t));
   const rosettaScored = bundle.rosetta
     .map((entry) => {
-      const hay = `${entry.category} ${entry.gh1} ${entry.gh2} ${entry.equation} ${entry.why}`.toLowerCase();
+      const hay = `${entry.category} ${entry.gh1} ${entry.gh2} ${entry.equation} ${entry.why} ${entry.keywords ?? ""}`.toLowerCase();
       let score = 0;
       if (entry.gh1.toLowerCase().includes(q) || entry.gh2.toLowerCase().includes(q)) score += 6;
       if (hay.includes(q)) score += 3;

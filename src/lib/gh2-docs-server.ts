@@ -35,14 +35,27 @@ export interface RosettaSeedRecord {
   gh2: string;
   equation: string;
   why: string;
+  docId?: string;
   docCategory?: DocCategory;
   docQuery?: string;
+  keywords?: string;
 }
 
 export interface EnrichedRosettaRecord extends RosettaSeedRecord {
-  docHref: string | null;
-  docTitle: string | null;
+  docHref: string;
+  docTitle: string;
   officialUrl: string | null;
+}
+
+interface SearchIndexEntry {
+  id: string;
+  category: DocCategory;
+  slug: string;
+  title: string;
+  url: string;
+  summary: string;
+  headings?: string;
+  snippet?: string;
 }
 
 let cachedDataset: DocsDataset | null = null;
@@ -153,41 +166,117 @@ export function getDocByCategoryAndSlug(rawCategory: string, rawSlug: string) {
   };
 }
 
+function cleanDocTitle(raw: string): string {
+  return raw.replace(/([a-z])(n\.|v\.|adj\.|adv\.)$/, "$1").trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function loadSearchIndexItems(): SearchIndexEntry[] {
+  const indexPath = path.join(process.cwd(), "public", "data", "gh2-search-index.json");
+  if (!fs.existsSync(indexPath)) return [];
+  const parsed = JSON.parse(fs.readFileSync(indexPath, "utf8")) as {
+    items?: SearchIndexEntry[];
+  };
+  return Array.isArray(parsed.items) ? parsed.items : [];
+}
+
 export function getRosettaWithDocLinks(): EnrichedRosettaRecord[] {
   ensureLoaded();
   if (cachedRosetta) return cachedRosetta;
 
+  const publicRosettaPath = path.join(
+    process.cwd(),
+    "public",
+    "data",
+    "rosetta-stone.json"
+  );
   const seedPath = path.join(process.cwd(), "data", "rosetta-stone-seed.json");
-  if (!fs.existsSync(seedPath)) {
+  const sourcePath = fs.existsSync(publicRosettaPath) ? publicRosettaPath : seedPath;
+
+  if (!fs.existsSync(sourcePath)) {
     cachedRosetta = [];
     return cachedRosetta;
   }
 
-  const raw = JSON.parse(fs.readFileSync(seedPath, "utf8")) as RosettaSeedRecord[];
+  const raw = JSON.parse(fs.readFileSync(sourcePath, "utf8")) as RosettaSeedRecord[];
+  const searchItems = loadSearchIndexItems();
   const docs = cachedDataset!.docs;
 
+  const pool: SearchIndexEntry[] =
+    searchItems.length > 0
+      ? searchItems
+      : docs.map((d) => ({
+          id: d.id,
+          category: d.category,
+          slug: d.slug,
+          title: d.title,
+          url: d.url,
+          summary: d.summary,
+          headings: d.headings.join(" "),
+          snippet: d.body.slice(0, 420),
+        }));
+
+  const poolById = new Map<string, SearchIndexEntry>();
+  for (const item of pool) {
+    poolById.set(item.id, item);
+  }
+
+  const hasLiveDoc = (item: SearchIndexEntry | undefined): item is SearchIndexEntry => {
+    if (!item) return false;
+    if (cachedDocsByKey!.size === 0) return true;
+    return cachedDocsByKey!.has(`${item.category}:${item.slug.toLowerCase()}`);
+  };
+
+  const defaultFallback =
+    (hasLiveDoc(poolById.get("topic:metadata")) ? poolById.get("topic:metadata") : undefined) ??
+    pool.find((item) => hasLiveDoc(item)) ??
+    null;
+
   cachedRosetta = raw.map((entry) => {
-    const q = (entry.docQuery ?? entry.gh2).toLowerCase();
-    const preferredCat = entry.docCategory;
+    let best: SearchIndexEntry | null = null;
 
-    const scored = docs
-      .map((d) => {
-        const title = d.title.toLowerCase();
-        let score = 0;
-        if (preferredCat && d.category === preferredCat) score += 4;
-        if (title === q) score += 20;
-        else if (title.includes(q)) score += 10;
-        else if (d.summary.toLowerCase().includes(q)) score += 3;
-        return { doc: d, score };
-      })
-      .filter((x) => x.score > 4)
-      .sort((a, b) => b.score - a.score);
+    if (entry.docId) {
+      const pinned = poolById.get(entry.docId);
+      if (hasLiveDoc(pinned)) {
+        best = pinned;
+      }
+    }
 
-    const best = scored[0]?.doc ?? null;
+    if (!best) {
+      const q = (entry.docQuery ?? entry.gh2).trim().toLowerCase();
+      const preferredCat = entry.docCategory;
+      const wordRe = q ? new RegExp(`\\b${escapeRegExp(q)}\\b`, "i") : null;
+
+      const scored = pool
+        .filter((item) => hasLiveDoc(item))
+        .map((item) => {
+          const cleanTitle = cleanDocTitle(item.title).toLowerCase();
+          let score = 0;
+          if (preferredCat && item.category === preferredCat) score += 5;
+          if (cleanTitle === q || item.title.toLowerCase() === q) score += 30;
+          else if (wordRe && wordRe.test(cleanTitle)) score += 16;
+          else if (item.headings && wordRe && wordRe.test(item.headings)) score += 8;
+          else if (
+            (item.summary && item.summary.toLowerCase().includes(q)) ||
+            (item.snippet && item.snippet.toLowerCase().includes(q))
+          ) {
+            score += 4;
+          }
+          return { item, score };
+        })
+        .filter((x) => x.score > 5)
+        .sort((a, b) => b.score - a.score);
+
+      best = scored[0]?.item ?? defaultFallback;
+    }
+
     return {
       ...entry,
-      docHref: best ? `/docs/${best.category}/${best.slug}` : null,
-      docTitle: best ? best.title : null,
+      docHref: best ? `/docs/${best.category}/${best.slug}` : "/docs",
+      docTitle: best ? cleanDocTitle(best.title) : "GH2 Documentation",
       officialUrl: best ? best.url : null,
     };
   });

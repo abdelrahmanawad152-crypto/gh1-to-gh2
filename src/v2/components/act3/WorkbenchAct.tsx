@@ -13,6 +13,12 @@ import {
   type VisualHabit,
 } from "@/v2/data/habits";
 import { SHIFTS_DATA } from "@/v2/data/shifts/shiftsData";
+import {
+  HopperThread,
+  type HopperCitation,
+  type HopperTurn,
+} from "./HopperThread";
+import type { MatchedVideo } from "@/v2/data/videos";
 
 export interface WorkbenchActProps {
   sceneRef: React.RefObject<PavilionScene | null>;
@@ -105,29 +111,6 @@ const DRAGGABLE_BLOAT_KEYS: DraggableBloatKey[] = [
 
 type HostKey = "spine" | "twist" | "rotate" | "loft";
 
-interface HopperCitation {
-  title: string;
-  category: string;
-  slug: string;
-  internalHref: string;
-  officialUrl: string;
-}
-
-interface HopperInlineResult {
-  question: string;
-  answer: string;
-  mode: "gemini-rag" | "local-grounded" | "local-fallback";
-  model: string | null;
-  iconEquation: string;
-  citations: HopperCitation[];
-  note?: string;
-}
-
-interface InlineHistoryTurn {
-  role: "user" | "assistant";
-  content: string;
-}
-
 function createInitialCleaned(): Record<BloatKey, boolean> {
   return {
     clean: false,
@@ -185,164 +168,6 @@ function sampleCubic(
       3 * mt * t * t * c2y +
       t * t * t * b.y,
   };
-}
-
-function renderCodeAndMathSegments(text: string): React.ReactNode[] {
-  const parts = text.split(/(`[^`]+`|\$[A-Za-z0-9_]+\$)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="font-v2-mono text-[11px] px-1 py-0.5 rounded-[2px] border border-white/[0.1] bg-[#0B0C0E]/80 text-[#34D399]"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (part.startsWith("$") && part.endsWith("$") && part.length > 2) {
-      return (
-        <code key={idx} className="font-v2-mono text-[11px] text-[#D8C7A8]">
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
-
-function renderInlineMarkdownSegments(text: string): React.ReactNode[] {
-  const parts = text.split(
-    /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*|\$[A-Za-z0-9_]+\$)/g
-  );
-  return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return (
-        <strong key={idx} className="font-medium text-[#F6F2EA]">
-          {renderCodeAndMathSegments(part.slice(2, -2))}
-        </strong>
-      );
-    }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="font-v2-mono text-[11px] px-1 py-0.5 rounded-[2px] border border-white/[0.1] bg-[#0B0C0E]/80 text-[#34D399]"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (
-      part.startsWith("*") &&
-      part.endsWith("*") &&
-      !part.startsWith("**") &&
-      part.length > 2
-    ) {
-      return (
-        <em key={idx} className="italic text-[#F6F2EA]/92">
-          {renderCodeAndMathSegments(part.slice(1, -1))}
-        </em>
-      );
-    }
-    if (part.startsWith("$") && part.endsWith("$") && part.length > 2) {
-      return (
-        <code key={idx} className="font-v2-mono text-[11px] text-[#D8C7A8]">
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
-
-function HopperFormattedAnswer({ answer }: { answer: string }) {
-  type Block =
-    | { type: "code"; lang: string; text: string }
-    | { type: "heading"; text: string }
-    | { type: "bullet"; marker: string; text: string }
-    | { type: "paragraph"; text: string };
-
-  const blocks: Block[] = [];
-  const lines = answer.split(/\r?\n/);
-  let i = 0;
-
-  while (i < lines.length) {
-    const trimmed = lines[i].trim();
-    if (!trimmed) {
-      i++;
-      continue;
-    }
-    if (trimmed.startsWith("```")) {
-      const lang = trimmed.slice(3).trim();
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith("```")) {
-        codeLines.push(lines[i]);
-        i++;
-      }
-      if (i < lines.length) i++;
-      blocks.push({ type: "code", lang, text: codeLines.join("\n") });
-      continue;
-    }
-    const headingMatch = trimmed.match(/^#{1,4}\s+(.*)$/);
-    if (headingMatch) {
-      blocks.push({ type: "heading", text: headingMatch[1] });
-      i++;
-      continue;
-    }
-    const bulletMatch = trimmed.match(/^(?:[-*]|\d+\.)\s+(.*)$/);
-    if (bulletMatch) {
-      const numMatch = trimmed.match(/^(\d+\.)\s+/);
-      blocks.push({
-        type: "bullet",
-        marker: numMatch ? numMatch[1] : "·",
-        text: bulletMatch[1],
-      });
-      i++;
-      continue;
-    }
-    blocks.push({ type: "paragraph", text: trimmed });
-    i++;
-  }
-
-  return (
-    <div className="space-y-1.5 text-[12.5px] font-light leading-[1.6] text-[#F6F2EA]/88">
-      {blocks.map((block, idx) => {
-        if (block.type === "code") {
-          return (
-            <pre
-              key={idx}
-              className="my-1.5 px-3 py-2 rounded-[3px] border border-white/[0.1] bg-[#0B0C0E]/85 font-v2-mono text-[11px] leading-[1.55] text-[#34D399] overflow-x-auto select-text"
-            >
-              <code>{block.text}</code>
-            </pre>
-          );
-        }
-        if (block.type === "heading") {
-          return (
-            <div
-              key={idx}
-              className="font-v2-mono text-[10.5px] uppercase tracking-[0.12em] text-[#D8C7A8] pt-1"
-            >
-              {renderInlineMarkdownSegments(block.text)}
-            </div>
-          );
-        }
-        if (block.type === "bullet") {
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-[#34D399] font-v2-mono text-[10px] mt-0.5 shrink-0">
-                {block.marker}
-              </span>
-              <span>{renderInlineMarkdownSegments(block.text)}</span>
-            </div>
-          );
-        }
-        return <p key={idx}>{renderInlineMarkdownSegments(block.text)}</p>;
-      })}
-    </div>
-  );
 }
 
 type SvgSlotMap = Record<string, SVGElement>;
@@ -1074,12 +899,8 @@ export function WorkbenchAct({
   const [morphToggleTarget, setMorphToggleTarget] = useState<0 | 1>(1);
   const [hopperOpen, setHopperOpen] = useState(false);
   const [followupInput, setFollowupInput] = useState("");
-  const [hopperLoading, setHopperLoading] = useState(false);
-  const [hopperAnswer, setHopperAnswer] = useState<HopperInlineResult | null>(
-    null
-  );
-  const [hopperHistory, setHopperHistory] = useState<InlineHistoryTurn[]>([]);
-  const [copiedAnswer, setCopiedAnswer] = useState(false);
+  const [hopperTurns, setHopperTurns] = useState<HopperTurn[]>([]);
+  const [hopperStreaming, setHopperStreaming] = useState(false);
   const [customLocalFallback, setCustomLocalFallback] = useState<{
     why: string;
     how: string;
@@ -1097,7 +918,7 @@ export function WorkbenchAct({
   const onModeChangeRef = useRef(onModeChange);
   const mountedRef = useRef(true);
   const hopperReqIdRef = useRef(0);
-  const copyTimerRef = useRef<number | null>(null);
+  const hopperTurnsRef = useRef<HopperTurn[]>([]);
 
   useEffect(() => {
     onModeChangeRef.current = onModeChange;
@@ -1154,6 +975,10 @@ export function WorkbenchAct({
     stateRef.current.selectedHabitIdx = selectedHabitIdx;
   }, [cleaned, mode, selectedHabitIdx, shaderMode, twistAngle]);
 
+  useEffect(() => {
+    hopperTurnsRef.current = hopperTurns;
+  }, [hopperTurns]);
+
   const cleanedCount = useMemo(
     () => BLOAT_ORDER.reduce((acc, k) => acc + (cleaned[k] ? 1 : 0), 0),
     [cleaned]
@@ -1203,9 +1028,6 @@ export function WorkbenchAct({
       cancelAnimationFrame(raf);
       if (habitMorphTimerRef.current !== null) {
         clearTimeout(habitMorphTimerRef.current);
-      }
-      if (copyTimerRef.current !== null) {
-        clearTimeout(copyTimerRef.current);
       }
       abortCtrl.current?.abort();
     };
@@ -1662,14 +1484,20 @@ export function WorkbenchAct({
   }, []);
 
   const askHopperLive = useCallback(
-    async (rawQuestion: string) => {
+    async (
+      rawQuestion: string,
+      options?: { intent?: "freeform" | "pill-explain"; topic?: string }
+    ) => {
       const question = rawQuestion.trim();
       if (!question) return;
 
-      hopperAbortRef.current?.abort();
+      hopperAbortRef.current?.abort("superseded");
       const controller = new AbortController();
       hopperAbortRef.current = controller;
       const reqId = ++hopperReqIdRef.current;
+      const turnId = `turn-${reqId}`;
+      const intent: "freeform" | "pill-explain" =
+        options?.intent === "pill-explain" ? "pill-explain" : "freeform";
 
       const localMatch = matchLocalHabit(question);
       setCustomLocalFallback({
@@ -1677,106 +1505,269 @@ export function WorkbenchAct({
         how: localMatch.how,
         tip: localMatch.tip,
       });
-      setCopiedAnswer(false);
-      setHopperLoading(true);
+
+      const recentTurns = hopperTurnsRef.current
+        .filter((t) => !t.isStreaming && t.answer.trim().length > 0)
+        .slice(-4)
+        .flatMap((t) => [
+          { role: "user" as const, content: t.question },
+          { role: "assistant" as const, content: t.answer },
+        ]);
+
+      const initialTurn: HopperTurn = {
+        id: turnId,
+        question,
+        answer: "",
+        isStreaming: true,
+        mode: "gemini-rag",
+        model: null,
+        cached: false,
+        citations: [],
+        followUps: [],
+        matchedVideo: null,
+        detectedIdiom: null,
+      };
+
+      setHopperTurns((prev) => [
+        ...prev.map((t) => (t.isStreaming ? { ...t, isStreaming: false } : t)),
+        initialTurn,
+      ]);
+      setHopperStreaming(true);
       setHopperOpen(true);
 
-      const recentTurns = hopperHistory.slice(-6);
-      const timeoutId = window.setTimeout(() => controller.abort("timeout"), 15000);
+      const updateTurn = (updater: (prev: HopperTurn) => HopperTurn) => {
+        setHopperTurns((prev) =>
+          prev.map((t) => (t.id === turnId ? updater(t) : t))
+        );
+      };
+
+      const contextPayload =
+        intent === "pill-explain"
+          ? {
+              intent: "pill-explain" as const,
+              currentTopic: options?.topic ?? activeHabit.pill,
+            }
+          : {
+              intent: "freeform" as const,
+            };
+
+      const timeoutId = window.setTimeout(() => controller.abort("timeout"), 30000);
       try {
         const res = await fetch("/api/hopper", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+          },
           signal: controller.signal,
           body: JSON.stringify({
             question,
-            model: "flash-lite",
             history: recentTurns,
-            context: {
-              currentPath:
-                typeof window !== "undefined" ? window.location.pathname : "/",
-              currentChapter: "Act 3 — Habit Translator",
-              currentTopic: activeHabit.pill,
-              activeBeat: "habit-translator",
-            },
+            context: contextPayload,
+            stream: true,
           }),
         });
         window.clearTimeout(timeoutId);
 
+        if (!mountedRef.current || reqId !== hopperReqIdRef.current) return;
+
+        const contentType = res.headers.get("content-type") || "";
+        if (res.ok && contentType.includes("text/event-stream") && res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let sseBuffer = "";
+          let receivedDone = false;
+
+          const processSseFrame = (rawFrame: string) => {
+            const trimmed = rawFrame.trim();
+            if (!trimmed) return;
+            let eventName = "message";
+            const dataLines: string[] = [];
+            for (const line of trimmed.split(/\r?\n/)) {
+              if (line.startsWith("event:")) {
+                eventName = line.slice("event:".length).trim();
+              } else if (line.startsWith("data:")) {
+                dataLines.push(line.slice("data:".length).trim());
+              }
+            }
+            if (dataLines.length === 0) return;
+
+            const parsed = JSON.parse(dataLines.join("\n")) as {
+              mode?: "gemini-rag" | "local-grounded";
+              model?: string | null;
+              cached?: boolean;
+              citations?: HopperCitation[];
+              matchedVideo?: MatchedVideo | null;
+              detectedIdiom?: string | null;
+              text?: string;
+              answer?: string;
+              followUps?: string[];
+              geminiError?: string | null;
+            };
+
+            if (eventName === "meta") {
+              updateTurn((prev) => ({
+                ...prev,
+                mode: parsed.mode ?? prev.mode,
+                model: parsed.model ?? null,
+                cached: Boolean(parsed.cached),
+                citations: Array.isArray(parsed.citations)
+                  ? parsed.citations
+                  : prev.citations,
+                matchedVideo: parsed.matchedVideo ?? null,
+                detectedIdiom: parsed.detectedIdiom ?? null,
+              }));
+              return;
+            }
+
+            if (eventName === "delta" && typeof parsed.text === "string") {
+              updateTurn((prev) => ({
+                ...prev,
+                answer: prev.answer + parsed.text,
+              }));
+              return;
+            }
+
+            if (eventName === "done") {
+              receivedDone = true;
+              updateTurn((prev) => ({
+                ...prev,
+                isStreaming: false,
+                answer:
+                  typeof parsed.answer === "string" && parsed.answer.length > 0
+                    ? parsed.answer
+                    : prev.answer,
+                followUps: Array.isArray(parsed.followUps)
+                  ? parsed.followUps
+                  : [],
+                citations: Array.isArray(parsed.citations)
+                  ? parsed.citations
+                  : prev.citations,
+                matchedVideo: parsed.matchedVideo ?? prev.matchedVideo,
+                mode: parsed.mode ?? prev.mode,
+                model: parsed.model ?? prev.model,
+                cached: Boolean(parsed.cached),
+                note: parsed.geminiError
+                  ? "Using grounded Rhino 9.4 documentation."
+                  : undefined,
+              }));
+            }
+          };
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (value) {
+              sseBuffer += decoder.decode(value, { stream: !done });
+              const parts = sseBuffer.split(/\r?\n\r?\n/);
+              sseBuffer = parts.pop() ?? "";
+              for (const frame of parts) {
+                if (!mountedRef.current || reqId !== hopperReqIdRef.current) {
+                  return;
+                }
+                processSseFrame(frame);
+              }
+            }
+            if (done) {
+              sseBuffer += decoder.decode();
+              if (sseBuffer.trim()) {
+                processSseFrame(sseBuffer);
+              }
+              break;
+            }
+          }
+
+          if (!receivedDone && mountedRef.current && reqId === hopperReqIdRef.current) {
+            updateTurn((prev) => ({ ...prev, isStreaming: false }));
+          }
+          return;
+        }
+
         const payload = (await res.json()) as {
           mode?: "gemini-rag" | "local-grounded";
           model?: string | null;
+          cached?: boolean;
           answer?: string;
-          iconEquation?: string;
+          followUps?: string[];
           citations?: HopperCitation[];
+          matchedVideo?: MatchedVideo | null;
+          detectedIdiom?: string | null;
           error?: string;
         };
-
-        if (!mountedRef.current || reqId !== hopperReqIdRef.current) return;
 
         if (!res.ok || !payload.answer) {
           throw new Error(payload.error || `Hopper returned ${res.status}`);
         }
 
-        setHopperAnswer({
-          question,
-          answer: payload.answer,
+        updateTurn((prev) => ({
+          ...prev,
+          isStreaming: false,
+          answer: payload.answer!,
           mode: payload.mode ?? "local-grounded",
           model: payload.model ?? null,
-          iconEquation: payload.iconEquation || "🍐 GH2",
+          cached: Boolean(payload.cached),
           citations: Array.isArray(payload.citations) ? payload.citations : [],
-        });
-
-        setHopperHistory((prev) => [
-          ...prev.slice(-6),
-          { role: "user", content: question },
-          { role: "assistant", content: payload.answer! },
-        ]);
+          followUps: Array.isArray(payload.followUps) ? payload.followUps : [],
+          matchedVideo: payload.matchedVideo ?? null,
+          detectedIdiom: payload.detectedIdiom ?? null,
+        }));
       } catch (err) {
         window.clearTimeout(timeoutId);
         if (!mountedRef.current || reqId !== hopperReqIdRef.current) return;
-        if (
-          err instanceof Error &&
-          err.name === "AbortError" &&
-          controller.signal.reason !== "timeout"
-        ) {
+
+        if (controller.signal.aborted) {
+          const reason = controller.signal.reason;
+          if (reason === "user-stop") {
+            updateTurn((prev) => ({ ...prev, isStreaming: false }));
+            return;
+          }
+          if (reason === "superseded" || reason === "user-reset") {
+            return;
+          }
+        }
+        if (err instanceof Error && err.name === "AbortError" && controller.signal.reason !== "timeout") {
           return;
         }
+
         const fb = matchLocalHabit(question);
-        setHopperAnswer({
-          question,
-          answer: `**GH1 habit vs GH2 move:** ${fb.why} ${fb.how}\n\n- **Studio tip:** ${fb.tip}`,
+        updateTurn((prev) => ({
+          ...prev,
+          isStreaming: false,
           mode: "local-fallback",
           model: null,
-          iconEquation: fb.matchedHabit
-            ? `🍐 ${fb.matchedHabit.gh2Label}`
-            : "🍐 GH2 Habit Match",
+          cached: false,
+          answer: `**GH1 habit vs GH2 move:** ${fb.why} ${fb.how}\n\n- **Studio tip:** ${fb.tip}`,
+          followUps: [
+            "How do Pin Modifiers replace legacy GH1 list nodes?",
+            "How does Pear Meta Data keep attributes paired with geometry?",
+          ],
           citations: [],
-          note: "Using instant offline habit matcher (Hopper API unavailable).",
-        });
+          matchedVideo: null,
+          note: "Using instant offline habit matcher (Hopper API is unavailable).",
+        }));
       } finally {
         if (mountedRef.current && reqId === hopperReqIdRef.current) {
-          setHopperLoading(false);
+          setHopperStreaming(false);
         }
       }
     },
-    [activeHabit.pill, hopperHistory]
+    [activeHabit.pill]
   );
 
-  const handleCopyHopperAnswer = useCallback(() => {
-    if (!hopperAnswer) return;
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(hopperAnswer.answer);
-    }
-    setCopiedAnswer(true);
-    if (copyTimerRef.current !== null) {
-      clearTimeout(copyTimerRef.current);
-    }
-    copyTimerRef.current = window.setTimeout(() => {
-      setCopiedAnswer(false);
-      copyTimerRef.current = null;
-    }, 1800);
-  }, [hopperAnswer]);
+  const handleStopHopper = useCallback(() => {
+    hopperAbortRef.current?.abort("user-stop");
+    setHopperStreaming(false);
+    setHopperTurns((prev) =>
+      prev.map((t) => (t.isStreaming ? { ...t, isStreaming: false } : t))
+    );
+  }, []);
+
+  const handleResetThread = useCallback(() => {
+    hopperAbortRef.current?.abort("user-reset");
+    hopperReqIdRef.current += 1;
+    setHopperStreaming(false);
+    setHopperTurns([]);
+    setCustomLocalFallback(null);
+  }, []);
 
   const handleHabitInputKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>
@@ -1792,20 +1783,27 @@ export function WorkbenchAct({
         h.gh1Label.toLowerCase().includes(ql) ||
         h.gh2Label.toLowerCase().includes(ql)
     );
-    if (matchIdx >= 0) {
+    if (q.length <= 28 && matchIdx >= 0) {
       selectHabit(matchIdx, true);
     } else {
-      void askHopperLive(q);
+      void askHopperLive(q, { intent: "freeform" });
     }
   };
 
-  const handleHopperFollowupSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = followupInput.trim();
-    if (!q || hopperLoading) return;
-    setFollowupInput("");
-    void askHopperLive(q);
-  };
+  const handleSubmitThreadQuestion = useCallback(
+    (q: string) => {
+      setFollowupInput("");
+      void askHopperLive(q, { intent: "freeform" });
+    },
+    [askHopperLive]
+  );
+
+  const handleSelectFollowUp = useCallback(
+    (q: string) => {
+      void askHopperLive(q, { intent: "freeform" });
+    },
+    [askHopperLive]
+  );
 
   /* =========================================================================
      60/120HZ SPRING ANIMATION LOOP (HOST NODES, BLOATS, WIRES, MORPH SVG)
@@ -2736,17 +2734,29 @@ export function WorkbenchAct({
               autoComplete="off"
               aria-label="Search GH1 habits or ask Hopper"
               placeholder="remove nulls, loop with Anemone, lock constraints, bake to layers…"
-              className="w-full py-2.5 pr-8 text-center text-[13.5px] sm:text-[17px] font-light text-ellipsis"
+              className="w-full py-2.5 px-20 text-center text-[13.5px] sm:text-[17px] font-light text-ellipsis"
             />
-            {habitQuery && (
-              <button
-                type="button"
-                onClick={() => setHabitQuery("")}
-                className="absolute right-1 top-1/2 -translate-y-1/2 text-[#8A8F9C] hover:text-[#F6F2EA] font-v2-mono text-[14px] px-1.5 cursor-pointer"
-                aria-label="Clear search"
-              >
-                ×
-              </button>
+            {habitQuery.trim().length > 0 && (
+              <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void askHopperLive(habitQuery, { intent: "freeform" })
+                  }
+                  className="font-v2-mono text-[10px] uppercase tracking-[0.1em] text-[#10B981] hover:text-[#F6F2EA] cursor-pointer"
+                  aria-label="Ask Hopper about this GH1 workflow"
+                >
+                  Ask →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHabitQuery("")}
+                  className="text-[#8A8F9C] hover:text-[#F6F2EA] font-v2-mono text-[14px] px-1 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  ×
+                </button>
+              </div>
             )}
           </div>
 
@@ -2845,7 +2855,7 @@ export function WorkbenchAct({
               </button>
             </div>
 
-            {/* Inline Unboxed Hopper Expansion + Live POST /api/hopper RAG */}
+            {/* Inline Unboxed Hopper Expansion + Live SSE Hopper Thread */}
             <div
               id="hopper-inline-wrap"
               className={`w-full max-w-[660px] text-left ${hopperOpen ? "open" : ""}`}
@@ -2882,99 +2892,32 @@ export function WorkbenchAct({
                     </div>
                   </div>
 
-                  {/* Single Hairline Follow-up Input (Wired to POST /api/hopper) */}
-                  <form
-                    onSubmit={handleHopperFollowupSubmit}
-                    className="flex items-center gap-2 border-b border-white/[0.12] focus-within:border-[#34D399]/60 pb-1.5"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] shrink-0" />
-                    <input
-                      type="text"
-                      value={followupInput}
-                      onChange={(e) => setFollowupInput(e.target.value)}
-                      autoComplete="off"
-                      aria-label="Ask Hopper any visual GH1 to GH2 question"
-                      placeholder="Ask Hopper any visual GH1 to GH2 question..."
-                      className="flex-1 min-w-0 bg-transparent text-[12.5px] text-[#F6F2EA] placeholder:text-[#8A8F9C] focus:outline-none"
-                    />
+                  <div className="flex items-center justify-between gap-3">
                     <button
-                      type="submit"
-                      disabled={hopperLoading}
-                      className="font-v2-mono text-[10px] uppercase tracking-[0.1em] text-[#D8C7A8] hover:text-[#34D399] disabled:opacity-50 cursor-pointer"
+                      type="button"
+                      disabled={hopperStreaming}
+                      onClick={() =>
+                        void askHopperLive(
+                          `Explain how GH2 replaces ${activeHabit.gh1Label} with ${activeHabit.gh2Label}.`,
+                          { intent: "pill-explain", topic: activeHabit.pill }
+                        )
+                      }
+                      className="font-v2-mono text-[9.5px] uppercase tracking-[0.12em] text-[#D8C7A8] hover:text-[#10B981] border-b border-white/15 hover:border-[#10B981] pb-0.5 disabled:opacity-45 cursor-pointer"
                     >
-                      {hopperLoading ? "Reading..." : "Ask →"}
+                      Explain this habit with Hopper →
                     </button>
-                  </form>
+                  </div>
 
-                  {/* Loading Indicator */}
-                  {hopperLoading && (
-                    <div
-                      aria-live="polite"
-                      className="flex items-center gap-2 font-v2-mono text-[10px] text-[#34D399] tracking-[0.06em] animate-pulse"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
-                      <span>Hopper is reading Rhino 9.4 docs…</span>
-                    </div>
-                  )}
-
-                  {/* Unboxed Live /api/hopper Answer + Citations */}
-                  {hopperAnswer && !hopperLoading && (
-                    <div
-                      aria-live="polite"
-                      className="pt-2 space-y-3 border-t border-white/[0.06]"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-v2-mono text-[9.5px] px-1.5 py-0.5 border border-[#34D399]/40 text-[#34D399]">
-                            {hopperAnswer.iconEquation}
-                          </span>
-                          <span className="font-v2-mono text-[8.5px] uppercase tracking-[0.12em] text-[#D8C7A8]">
-                            {hopperAnswer.mode === "gemini-rag"
-                              ? "RAG · GEMINI"
-                              : hopperAnswer.mode === "local-grounded"
-                                ? "LOCAL GROUNDED"
-                                : "LOCAL HABIT MATCHER"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {hopperAnswer.note && (
-                            <span className="font-v2-mono text-[8.5px] text-[#8F96A3]">
-                              {hopperAnswer.note}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={handleCopyHopperAnswer}
-                            aria-label="Copy Hopper answer"
-                            className="font-v2-mono text-[9px] uppercase tracking-[0.1em] px-2 py-0.5 border border-white/[0.12] hover:border-[#34D399] text-[#A1A1AA] hover:text-[#34D399] cursor-pointer"
-                          >
-                            {copiedAnswer ? "Copied" : "Copy"}
-                          </button>
-                        </div>
-                      </div>
-
-                      <HopperFormattedAnswer answer={hopperAnswer.answer} />
-
-                      {hopperAnswer.citations.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <span className="font-v2-mono text-[8.5px] uppercase tracking-[0.12em] text-[#8A8F9C]">
-                            SOURCES:
-                          </span>
-                          {hopperAnswer.citations.map((c) => (
-                            <a
-                              key={`${c.category}:${c.slug}`}
-                              href={c.officialUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-v2-mono text-[9px] px-2 py-0.5 border border-white/[0.12] hover:border-[#34D399] text-[#D8C7A8] hover:text-[#34D399]"
-                            >
-                              {c.title} ↗
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <HopperThread
+                    turns={hopperTurns}
+                    isStreaming={hopperStreaming}
+                    followupInput={followupInput}
+                    onFollowupInputChange={setFollowupInput}
+                    onSubmitQuestion={handleSubmitThreadQuestion}
+                    onSelectFollowUp={handleSelectFollowUp}
+                    onStopStreaming={handleStopHopper}
+                    onResetThread={handleResetThread}
+                  />
                 </div>
               </div>
             </div>

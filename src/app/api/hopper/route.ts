@@ -1,31 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "node:fs";
-import path from "node:path";
-import MiniSearch from "minisearch";
 import { GoogleGenAI } from "@google/genai";
-
-interface DocRecord {
-  id: string;
-  category: "topic" | "spec" | "term";
-  slug: string;
-  title: string;
-  url: string;
-  summary: string;
-  headings: string[];
-  codeBlocks?: string[];
-  body: string;
-}
-
-interface RosettaRecord {
-  id: string;
-  category: string;
-  gh1: string;
-  gh2: string;
-  equation: string;
-  why: string;
-  docCategory?: "topic" | "spec" | "term";
-  docQuery?: string;
-}
+import {
+  getRetrievalStats,
+  retrieveHopperContext,
+  type HopperRetrievalResult,
+} from "@/lib/hopper-retrieval";
+import { matchHopperVideo, type MatchedVideo } from "@/v2/data/videos";
 
 interface HistoryMessage {
   role: "user" | "assistant";
@@ -46,6 +26,7 @@ interface PinModifierContext {
 }
 
 interface HopperWorkspaceContextPayload {
+  intent?: "freeform" | "pill-explain";
   currentPath?: string;
   currentChapter?: string;
   currentTopic?: string;
@@ -57,24 +38,60 @@ interface HopperWorkspaceContextPayload {
   docSlug?: string | null;
 }
 
+interface HopperCitation {
+  title: string;
+  category: "topic" | "spec" | "term";
+  slug: string;
+  internalHref: string;
+  officialUrl: string;
+}
+
+interface HopperSuccessPayload {
+  mode: "gemini-rag" | "local-grounded";
+  model: SupportedHopperModel | null;
+  fallbackUsed: boolean;
+  cached: boolean;
+  answer: string;
+  followUps: string[];
+  iconEquation: string;
+  citations: HopperCitation[];
+  matchedVideo: MatchedVideo | null;
+  detectedIdiom: string | null;
+  geminiError: string | null;
+}
+
+interface CachedHopperEntry {
+  expiresAt: number;
+  payload: Omit<HopperSuccessPayload, "cached">;
+}
+
 const HELIUM_MODEL = "gemini-helium" as const;
 const FLASH_LITE_MODEL = "gemini-3.5-flash-lite" as const;
 type SupportedHopperModel = typeof HELIUM_MODEL | typeof FLASH_LITE_MODEL;
 
 const PRIMARY_MODEL: SupportedHopperModel =
-  process.env.GEMINI_MODEL?.trim() === FLASH_LITE_MODEL
-    ? FLASH_LITE_MODEL
-    : HELIUM_MODEL;
-const FALLBACK_MODEL: SupportedHopperModel = FLASH_LITE_MODEL;
+  process.env.GEMINI_MODEL?.trim() === HELIUM_MODEL
+    ? HELIUM_MODEL
+    : FLASH_LITE_MODEL;
+const FALLBACK_MODEL: SupportedHopperModel =
+  PRIMARY_MODEL === FLASH_LITE_MODEL ? HELIUM_MODEL : FLASH_LITE_MODEL;
 
 // ---------------------------------------------------------------------------
-// Lightweight abuse safeguards (per serverless instance, in-memory only)
+// Lightweight abuse safeguards & response cache (in-memory per instance)
 // ---------------------------------------------------------------------------
 const MAX_QUESTION_CHARS = 1_200;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const RATE_LIMIT_MAX_TRACKED_IPS = 5_000;
 const rateLimitBuckets = new Map<string, number[]>();
+
+const CACHE_MAX_ENTRIES = 100;
+const CACHE_TTL_MS = 15 * 60_000;
+const responseCache = new Map<string, CachedHopperEntry>();
+
+const FOLLOWUPS_OPEN_TAG = "<<<FOLLOWUPS>>>";
+const FOLLOWUPS_CLOSE_TAG = "<<<END_FOLLOWUPS>>>";
+const STREAM_HOLDBACK_CHARS = FOLLOWUPS_OPEN_TAG.length - 1;
 
 function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
@@ -91,7 +108,6 @@ function pruneRateLimitBuckets(windowStart: number) {
       rateLimitBuckets.delete(ip);
     }
   }
-  // Hard cap: evict oldest-inserted entries if still oversized.
   while (rateLimitBuckets.size > RATE_LIMIT_MAX_TRACKED_IPS) {
     const oldest = rateLimitBuckets.keys().next().value;
     if (oldest === undefined) break;
@@ -121,172 +137,43 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number }
   return { allowed: true, retryAfterSec: 0 };
 }
 
-const STOP_WORDS = new Set([
-  "what",
-  "why",
-  "how",
-  "does",
-  "do",
-  "did",
-  "is",
-  "are",
-  "was",
-  "were",
-  "the",
-  "and",
-  "for",
-  "in",
-  "to",
-  "of",
-  "on",
-  "with",
-  "my",
-  "me",
-  "a",
-  "an",
-  "this",
-  "that",
-  "can",
-  "you",
-  "show",
-  "give",
-  "matter",
-]);
-
-const GH1_QUERY_EXPANSIONS: Array<{ triggers: string[]; expansion: string }> = [
-  {
-    triggers: ["clean tree", "cull nulls"],
-    expansion: "Data Modifiers Remove Nulls Remove Empty Clean Tree",
-  },
-  {
-    triggers: ["anemone", "hoopsnake", "loop", "loops", "looping"],
-    expansion: "Loop Cluster Loop Repeats Loop Repeat Pin Loop Break",
-  },
-  {
-    triggers: ["custom preview", "elefront", "human", "bake attributes", "baking"],
-    expansion: "Viewport Display Display Rules Display.Colour Meta Data",
-  },
-  {
-    triggers: ["userdictionary", "user dictionary", "curve carrier", "attributes"],
-    expansion: "Meta Data Pick Pears Word.Casing Assign Meta Data",
-  },
-  {
-    triggers: ["reparameterize", "reparameterise"],
-    expansion: "Curve Normalise Length Natural Data Modifiers",
-  },
-  {
-    triggers: ["hidden wire", "relay", "telepathy"],
-    expansion: "Shout Listen Split Wire",
-  },
-  {
-    triggers: ["graft", "flatten", "simplify", "data tree", "branch", "branches"],
-    expansion: "Twig Pear Site Data Modifiers",
-  },
-  {
-    triggers: ["unit vector"],
-    expansion: "Unitise Vector Data Modifiers",
-  },
-  {
-    triggers: ["kangaroo 2d", "kangaroo", "sketch"],
-    expansion: "Constraint Systems Constraint Geometry Constraint Rules",
-  },
-  {
-    triggers: ["panel", "//"],
-    expansion: "Panel Value Text Input",
-  },
-  {
-    triggers: ["c#", "csharp", "python", "runscript", "pick pears", "pick pear"],
-    expansion:
-      "Script-Mode SDK-Mode Pick Pears Threading C# Script Python 3 Script Meta Data Pear",
-  },
-];
-
-let cachedDocsMap: Map<string, DocRecord> | null = null;
-let cachedSearch: MiniSearch | null = null;
-let cachedRosetta: RosettaRecord[] = [];
-
-function ensureIndexLoaded() {
-  if (cachedSearch && cachedDocsMap) return;
-
-  const docsPath = path.join(process.cwd(), "data", "gh2-docs.json");
-  const rosettaPath = path.join(process.cwd(), "data", "rosetta-stone-seed.json");
-
-  cachedDocsMap = new Map();
-  const docsRaw = fs.existsSync(docsPath)
-    ? (JSON.parse(fs.readFileSync(docsPath, "utf8")) as { docs?: DocRecord[] })
-    : { docs: [] };
-
-  cachedRosetta = fs.existsSync(rosettaPath)
-    ? (JSON.parse(fs.readFileSync(rosettaPath, "utf8")) as RosettaRecord[])
-    : [];
-
-  const ms = new MiniSearch({
-    fields: ["title", "headingsText", "summary", "body", "category"],
-    storeFields: ["id", "title", "category", "slug", "url", "summary"],
-    searchOptions: {
-      boost: { title: 4.5, headingsText: 2.5, summary: 2.0, body: 1 },
-      fuzzy: 0.2,
-      prefix: true,
-    },
-  });
-
-  const indexable = (docsRaw.docs ?? []).map((d) => {
-    cachedDocsMap!.set(d.id, d);
-    return {
-      id: d.id,
-      category: d.category,
-      slug: d.slug,
-      title: d.title,
-      url: d.url,
-      summary: d.summary,
-      headingsText: (d.headings ?? []).join(" "),
-      body: (d.body ?? "").slice(0, 9000),
-    };
-  });
-
-  ms.addAll(indexable);
-  cachedSearch = ms;
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function matchesTrigger(lowerQuery: string, trigger: string): boolean {
-  if (trigger === "//" || trigger === "c#" || trigger.includes(" ")) {
-    return lowerQuery.includes(trigger);
-  }
-  const regex = new RegExp(`\\b${escapeRegex(trigger)}\\b`, "i");
-  return regex.test(lowerQuery);
-}
-
-function expandGh1Query(rawQuery: string): {
-  expandedQuery: string;
-  matchedExpansions: string[];
-} {
-  const lower = rawQuery.toLowerCase();
-  const matchedExpansions: string[] = [];
-
-  for (const rule of GH1_QUERY_EXPANSIONS) {
-    if (rule.triggers.some((t) => matchesTrigger(lower, t))) {
-      matchedExpansions.push(rule.expansion);
+function pruneExpiredCacheEntries(now: number) {
+  for (const [key, entry] of responseCache) {
+    if (entry.expiresAt <= now) {
+      responseCache.delete(key);
     }
   }
-
-  const expandedQuery =
-    matchedExpansions.length > 0
-      ? `${rawQuery} ${matchedExpansions.join(" ")}`
-      : rawQuery;
-
-  return { expandedQuery, matchedExpansions };
 }
 
-function tokenizeQuery(query: string): string[] {
-  return query
-    .toLowerCase()
-    .replace(/[?!.,'"()[\]{}]/g, " ")
-    .split(/\s+/)
-    .filter((t) => (t.length >= 2 || t === "#") && !STOP_WORDS.has(t));
+function getCachedResponse(key: string): CachedHopperEntry["payload"] | null {
+  const now = Date.now();
+  const entry = responseCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= now) {
+    responseCache.delete(key);
+    return null;
+  }
+  // Refresh insertion order for LRU eviction.
+  responseCache.delete(key);
+  responseCache.set(key, entry);
+  return entry.payload;
+}
+
+function setCachedResponse(
+  key: string,
+  payload: Omit<HopperSuccessPayload, "cached">
+) {
+  const now = Date.now();
+  pruneExpiredCacheEntries(now);
+  while (responseCache.size >= CACHE_MAX_ENTRIES) {
+    const oldest = responseCache.keys().next().value;
+    if (oldest === undefined) break;
+    responseCache.delete(oldest);
+  }
+  responseCache.set(key, {
+    expiresAt: now + CACHE_TTL_MS,
+    payload,
+  });
 }
 
 function sanitizeHistory(rawHistory: unknown): HistoryMessage[] {
@@ -306,170 +193,44 @@ function sanitizeHistory(rawHistory: unknown): HistoryMessage[] {
   return cleaned.slice(-8);
 }
 
-function findMatchingRosetta(
-  question: string,
-  questionTokens: string[],
-  expandedTokens: string[]
-): RosettaRecord[] {
-  const q = question.toLowerCase().trim();
-  const extraTokens = expandedTokens.filter((t) => !questionTokens.includes(t));
-
-  return cachedRosetta
-    .map((r) => {
-      const hay = `${r.category} ${r.gh1} ${r.gh2} ${r.equation} ${r.why}`.toLowerCase();
-      let score = 0;
-      if (r.gh1.toLowerCase().includes(q) || r.gh2.toLowerCase().includes(q)) score += 8;
-      if (hay.includes(q)) score += 4;
-      for (const tok of questionTokens) {
-        if (hay.includes(tok)) score += tok === "#" ? 6 : 2;
-      }
-      for (const tok of extraTokens) {
-        if (hay.includes(tok)) score += 1;
-      }
-      return { r, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
-    .map((x) => x.r);
-}
-
-function extractRelevantExcerpt(
-  doc: DocRecord,
-  tokens: string[],
-  maxChars: number
+function formatWorkspaceContext(
+  ctx: HopperWorkspaceContextPayload,
+  intent: "freeform" | "pill-explain"
 ): string {
-  const body = doc.body ?? "";
-  if (doc.category !== "topic" || body.length <= maxChars) {
-    return body.slice(0, maxChars);
-  }
-
-  const introBudget = Math.min(950, Math.floor(maxChars * 0.36));
-  const intro = body.slice(0, introBudget);
-  const rest = body.slice(introBudget);
-
-  const paragraphs = rest
-    .split(/\r?\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-
-  if (paragraphs.length === 0) {
-    return body.slice(0, maxChars);
-  }
-
-  const scored = paragraphs.map((p, index) => {
-    const lower = p.toLowerCase();
-    let score = 0;
-    for (const tok of tokens) {
-      if (lower.includes(tok)) score += 2;
-    }
-    if (/->|#|\|/.test(p)) score += 1.5;
-    if (/\b(hide|show|tint|stroke|dashes|assign|create meta|extract|harvest)\b/i.test(p)) {
-      score += 1;
-    }
-    return { index, text: p, score };
-  });
-
-  const topParagraphs = scored
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, 12)
-    .sort((a, b) => a.index - b.index);
-
-  const chunks = [intro];
-  let totalLen = intro.length;
-
-  for (const para of topParagraphs) {
-    if (totalLen + para.text.length + 2 > maxChars) break;
-    chunks.push(para.text);
-    totalLen += para.text.length + 2;
-  }
-
-  return chunks.join("\n");
-}
-
-function retrieveGroundedDocs(
-  question: string,
-  expandedQuery: string,
-  rosettaHits: RosettaRecord[],
-  context: HopperWorkspaceContextPayload
-): DocRecord[] {
-  const merged = new Map<string, DocRecord>();
-  const addDoc = (doc: DocRecord | undefined) => {
-    if (doc && !merged.has(doc.id)) {
-      merged.set(doc.id, doc);
-    }
-  };
-
-  if (context.docCategory && context.docSlug) {
-    const pinnedId = `${context.docCategory.toLowerCase()}:${context.docSlug.toLowerCase()}`;
-    addDoc(cachedDocsMap?.get(pinnedId));
-  }
-
-  const originalTokens = tokenizeQuery(question);
-  const originalSearchQuery =
-    originalTokens.length > 0 ? originalTokens.join(" ") : question;
-
-  const expandedTokens = tokenizeQuery(expandedQuery);
-  const expandedSearchQuery =
-    expandedTokens.length > 0 ? expandedTokens.join(" ") : expandedQuery;
-
-  const lowerQ = `${question} ${expandedQuery}`.toLowerCase();
-  if (/\b(c#|csharp|runscript|pick pears|pick pear|userdictionary)\b/i.test(lowerQ) || lowerQ.includes("c#")) {
-    addDoc(cachedDocsMap?.get("spec:0000000009d748c4819a63d618da60c8"));
-  }
-  if (/\b(python|ironpython)\b/i.test(lowerQ)) {
-    addDoc(cachedDocsMap?.get("spec:0000000033f74221970635b3266bbc0c"));
-  }
-
-  for (const hit of cachedSearch!.search(originalSearchQuery).slice(0, 3)) {
-    addDoc(cachedDocsMap?.get(String(hit.id)));
-  }
-
-  for (const r of rosettaHits) {
-    if (!r.docQuery) continue;
-    const rqHits = cachedSearch!.search(r.docQuery).slice(0, 5);
-    const prioritized = r.docCategory
-      ? [
-          ...rqHits.filter((h) => String(h.category) === r.docCategory),
-          ...rqHits.filter((h) => String(h.category) !== r.docCategory),
-        ]
-      : rqHits;
-    for (const hit of prioritized.slice(0, 2)) {
-      addDoc(cachedDocsMap?.get(String(hit.id)));
-    }
-  }
-
-  for (const hit of cachedSearch!.search(expandedSearchQuery).slice(0, 8)) {
-    addDoc(cachedDocsMap?.get(String(hit.id)));
-  }
-
-  return Array.from(merged.values()).slice(0, 8);
-}
-
-function formatWorkspaceContext(ctx: HopperWorkspaceContextPayload): string {
   const lines: string[] = [];
 
   if (ctx.currentPath) lines.push(`Route: ${ctx.currentPath}`);
   if (ctx.currentChapter) lines.push(`Chapter / View: ${ctx.currentChapter}`);
-  if (ctx.currentTopic && ctx.currentTopic !== ctx.currentChapter) {
-    lines.push(`Topic: ${ctx.currentTopic}`);
+  if (
+    intent === "pill-explain" &&
+    ctx.currentTopic &&
+    ctx.currentTopic !== ctx.currentChapter
+  ) {
+    lines.push(`Selected Pill Topic: ${ctx.currentTopic}`);
   }
   if (ctx.activeBeat) lines.push(`Active Beat: ${ctx.activeBeat}`);
-  if (ctx.docCategory && ctx.docSlug) {
+  if (intent === "pill-explain" && ctx.docCategory && ctx.docSlug) {
     lines.push(`Open Doc Page: /docs/${ctx.docCategory}/${ctx.docSlug}`);
   }
 
   if (Array.isArray(ctx.sandboxNodes) && ctx.sandboxNodes.length > 0) {
     const nodeText = ctx.sandboxNodes
       .slice(0, 16)
-      .map((n) => `${n.label || n.kind || "Node"}${n.detail ? ` (${n.detail})` : ""}`)
+      .map(
+        (n) => `${n.label || n.kind || "Node"}${n.detail ? ` (${n.detail})` : ""}`
+      )
       .join(", ");
     lines.push(`Sandbox Nodes (${ctx.sandboxNodes.length}): ${nodeText}`);
   }
 
   if (Array.isArray(ctx.activePinModifiers) && ctx.activePinModifiers.length > 0) {
     const modText = ctx.activePinModifiers
-      .map((m) => `${m.nodeLabel ?? "Node"}.${m.pin ?? "pin"}: [${(m.modifiers ?? []).join(" -> ")}]`)
+      .map(
+        (m) =>
+          `${m.nodeLabel ?? "Node"}.${m.pin ?? "pin"}: [${(
+            m.modifiers ?? []
+          ).join(" -> ")}]`
+      )
       .join("; ");
     lines.push(`Active Pin Modifiers: ${modText}`);
   }
@@ -478,45 +239,32 @@ function formatWorkspaceContext(ctx: HopperWorkspaceContextPayload): string {
     lines.push(`Active Display Rule:\n${ctx.activeDisplayRule}`);
   }
 
-  return lines.length > 0 ? lines.join("\n") : "No active sandbox or doc filter.";
+  return lines.length > 0 ? lines.join("\n") : "No active workspace filter.";
 }
 
 function buildScriptingSupplement(
   query: string,
-  rosettaHits: RosettaRecord[]
+  retrieval: HopperRetrievalResult
 ): string | null {
   const lower = query.toLowerCase();
-  const hasScriptIntent =
+  const hasExplicitScriptIntent =
     /\b(c#|csharp|python|runscript|pick pear|pick pears|userdictionary|user dictionary|script-mode|sdk-mode)\b/i.test(
       lower
     ) ||
     lower.includes("c#") ||
-    rosettaHits.some((r) => ["rosetta-03", "rosetta-26", "rosetta-27", "rosetta-28"].includes(r.id));
+    retrieval.rosetta.some((r) =>
+      ["rosetta-03", "rosetta-26", "rosetta-27", "rosetta-28"].includes(r.id)
+    );
 
-  if (!hasScriptIntent) return null;
+  if (!hasExplicitScriptIntent) return null;
 
   return `[GH2 SCRIPTING & PICK PEARS REFERENCE (Rosetta + Chapter 3)]
-- GH1 habit: C# / Python RunScript only, single UI thread (manual Parallel.For), UserDictionary stripped on Point3d/double so Curve-carrier workarounds were required.
-- GH2 move:
-  1. Script-Mode (top-to-bottom statements) vs SDK-Mode (full class with breakpoints).
-  2. Selectable script threading modes: One (sequential), Many (worker threads), or UI (Rhino UI thread).
-  3. Pick Pears toggle on script input pins exposes the full Pear<T> wrapper directly in C# and Python 3 (value + Meta dictionary) instead of raw unwrapped geometry.
-  4. C# Script-Mode Pick Pears pattern (with Meta.Get / WithMeta):
-     var floor = brepPear.Meta.Get<int>("Building.Floor");
-     var moved = brepPear.Value.DuplicateBrep();
-     moved.Translate(0, 0, floor * 0.45);
-     Out = moved.WithMeta("Building.Floor", floor + 1);
-  5. C# SDK-Mode Pick Pears pattern:
-     [Threading(ExecutionMode.Many)]
-     // inside SolveInstance(IPearAccess da):
-     var pear = da.GetPear<Brep>(0); // read Value + Meta directly
-  6. Python 3 Script-Mode Pick Pears pattern:
-     floor = brep_pear.meta['Building.Floor']
-     geo = brep_pear.value.Duplicate()
-     out_pear = Pear(geo, meta={**brep_pear.meta, 'Building.Floor': floor + 1})`;
+- Script-Mode (top-to-bottom statements) vs SDK-Mode (full class with breakpoints).
+- Selectable script threading modes: One (sequential), Many (worker threads), or UI (Rhino UI thread).
+- Pick Pears toggle on script input pins exposes the full Pear<T> wrapper directly in C# and Python 3 (value + Meta dictionary) instead of raw unwrapped geometry.`;
 }
 
-function shouldFallbackFromHelium(err: unknown): boolean {
+function shouldFallbackModel(err: unknown): boolean {
   const raw = err instanceof Error ? `${err.name} ${err.message}` : String(err ?? "");
   if (/API_KEY_INVALID|invalid api key|401\b/i.test(raw)) {
     return false;
@@ -549,38 +297,216 @@ function formatGeminiError(err: unknown): string {
   return raw.length > 220 ? `${raw.slice(0, 217)}...` : raw;
 }
 
+function buildFallbackFollowUps(retrieval: HopperRetrievalResult): string[] {
+  const idiom = retrieval.detectedIdiom?.toLowerCase() ?? "";
+  if (idiom.includes("sort + list item")) {
+    return [
+      "How do I keep geometry paired with its sorted values using Sort or Pears?",
+      "When should I use Numeric Bounds instead of Minimum or Maximum?",
+      "How does the Reverse pin modifier replace the GH1 Reverse List component?",
+    ];
+  }
+  if (idiom.includes("parallel trees") || idiom.includes("attributes")) {
+    return [
+      "How do I extract attached Meta Data back out after culling?",
+      "How does Assign Display Colour read a metadata key or Display Rule?",
+      "Do transformable Meta Data keys with # update when I move geometry?",
+    ];
+  }
+  if (idiom.includes("clean tree") || idiom.includes("cull nulls")) {
+    return [
+      "Which input pin modifiers remove nulls and empty twigs together?",
+      "How do I convert null Booleans to False or True on a pin?",
+      "What happens to Pear metadata when a null item passes through?",
+    ];
+  }
+
+  const topTitle = retrieval.docs[0]?.doc.title;
+  const secondTitle = retrieval.docs[1]?.doc.title;
+  const candidates: string[] = [];
+
+  if (topTitle) {
+    candidates.push(`Which input or output pins matter most on ${topTitle}?`);
+  }
+  if (secondTitle) {
+    candidates.push(`How does ${secondTitle} connect to this GH2 workflow?`);
+  }
+  candidates.push(
+    "How do Pear metadata and pin modifiers simplify this pattern in GH2?"
+  );
+
+  return candidates.slice(0, 3);
+}
+
+function parseAnswerAndFollowUps(
+  rawText: string,
+  retrieval: HopperRetrievalResult
+): { answer: string; followUps: string[] } {
+  const startIdx = rawText.indexOf(FOLLOWUPS_OPEN_TAG);
+  let cleanAnswer = rawText;
+  let parsedFollowUps: string[] = [];
+
+  if (startIdx >= 0) {
+    cleanAnswer = rawText.slice(0, startIdx).trim();
+    const afterOpen = rawText.slice(startIdx + FOLLOWUPS_OPEN_TAG.length);
+    const endIdx = afterOpen.indexOf(FOLLOWUPS_CLOSE_TAG);
+    const jsonBlock = (
+      endIdx >= 0 ? afterOpen.slice(0, endIdx) : afterOpen
+    ).trim();
+
+    try {
+      const parsed = JSON.parse(jsonBlock) as unknown;
+      if (Array.isArray(parsed)) {
+        parsedFollowUps = parsed
+          .filter((item): item is string => typeof item === "string")
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0)
+          .slice(0, 3);
+      }
+    } catch {
+      // Fallback to default follow-ups below when model output omits valid JSON.
+    }
+  } else {
+    cleanAnswer = rawText.trim();
+  }
+
+  if (parsedFollowUps.length < 2) {
+    const defaults = buildFallbackFollowUps(retrieval);
+    for (const item of defaults) {
+      if (parsedFollowUps.length >= 3) break;
+      if (!parsedFollowUps.includes(item)) {
+        parsedFollowUps.push(item);
+      }
+    }
+  }
+
+  return { answer: cleanAnswer, followUps: parsedFollowUps };
+}
+
 function buildLocalGroundedReply(
   question: string,
-  rosettaHits: RosettaRecord[],
-  sources: DocRecord[],
-  totalDocs: number
-): string {
-  const topRosetta = rosettaHits[0];
-  const topDoc = sources[0];
+  retrieval: HopperRetrievalResult
+): { answer: string; followUps: string[] } {
+  const topRosetta = retrieval.rosetta[0];
+  const topDoc = retrieval.docs[0];
+  const secondDoc = retrieval.docs[1];
+  const followUps = buildFallbackFollowUps(retrieval);
+
+  if (retrieval.detectedIdiom?.toLowerCase().includes("sort + list item")) {
+    const docNames = retrieval.docs
+      .slice(0, 4)
+      .map((item) => `**${item.doc.title}**`)
+      .join(", ");
+    return {
+      answer: [
+        `**GH1 Pattern:** You sort a list and pick index \`0\` or \`-1\` with List Item to extract the lowest or largest value.`,
+        `**GH2 Move:** Split the task between raw numbers and paired geometry:`,
+        `- **Raw numbers:** Use **Numeric Bounds** (returns the min-max domain directly) or **Minimum** and **Maximum** without sorting first. For curves, **Curve Extremes**, **Curve Minimum**, and **Curve Maximum** compute extremes directly.`,
+        `- **Keep geometry paired:** Use **Sort** (or **Sort By Number** with a **Sorting Key**) to sort your geometry alongside its numeric keys, or attach values with **Assign Meta Data** on each **Pear** so geometry and values stay coupled. Use the **Reverse** pin modifier on an input or output pin to flip order without adding a separate node.`,
+        docNames ? `Grounded Rhino 9.4 references: ${docNames}.` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      followUps,
+    };
+  }
 
   if (topRosetta) {
-    return `**${topRosetta.equation}**\n\n- **Your GH1 habit:** ${topRosetta.gh1}\n- **The GH2 move:** **${topRosetta.gh2}** — ${topRosetta.why}${
-      topDoc ? `\n\nFrom official **${topDoc.title}** (${topDoc.category}): ${topDoc.summary}` : ""
-    }`;
+    return {
+      answer: [
+        `**GH1 Pattern:** ${topRosetta.gh1}.`,
+        `**GH2 Move:** Use **${topRosetta.gh2}** (${topRosetta.equation}). ${topRosetta.why}`,
+        topDoc
+          ? `Reference **${topDoc.doc.title}** (${topDoc.doc.category}): ${topDoc.doc.summary}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      followUps,
+    };
   }
 
   if (topDoc) {
-    return `From the official Rhino 9.4 **${topDoc.title}** (${topDoc.category}) documentation:\n\n${topDoc.summary}\n\n${topDoc.body.slice(0, 460).trim()}...`;
+    return {
+      answer: [
+        `**GH1 Pattern:** You want a Grasshopper 2 equivalent for: "${question}".`,
+        `**GH2 Move:** Use **${topDoc.doc.title}** (${topDoc.doc.category})${
+          secondDoc ? ` together with **${secondDoc.doc.title}**` : ""
+        }. ${topDoc.doc.summary}`,
+        topDoc.excerpt,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      followUps,
+    };
   }
 
-  return `I searched all ${totalDocs.toLocaleString("en-US")} official GH2 docs and didn't find an exact match for "${question}". Try asking about **Meta Data**, **#**, **Pin Modifiers**, **Display Rules**, **Constraint Systems**, **Shout**, or any GH1 node name.`;
+  return {
+    answer: `**GH1 Pattern:** You asked about "${question}".\n\n**GH2 Move:** No direct match appears in the ${retrieval.totalDocs.toLocaleString(
+      "en-US"
+    )} indexed Rhino 9.4 docs. Ask about **Meta Data**, **Pin Modifiers**, **Numeric Bounds**, **Sort**, **Display Rules**, **Constraint Systems**, or **Shout** and **Listen**.`,
+    followUps,
+  };
+}
+
+function buildSystemInstruction(): string {
+  return `You are Hopper, a technical Grasshopper 2 (Rhino 9.4) mentor helping experienced Grasshopper 1 users transition to Grasshopper 2.
+
+Writing & Style Rules (Strict ASD-STE100):
+1. Use active voice and simple present tense only.
+2. Use zero contractions (write "do not", "is not", "it is", never "don't", "isn't", "it's").
+3. Use zero marketing fluff, filler openings, or conversational apologies.
+4. Provide visual Grasshopper node and pin-modifier workflows only. Do NOT suggest C# or Python scripts unless the user explicitly asks for scripting.
+5. Ground every GH2 component name and pin modifier strictly in the retrieved Rhino 9.4 docs and Rosetta entries below. Never invent component names, pins, or syntax.
+
+Response Structure (Understanding Loop):
+- **GH1 Pattern:** Write 1 crisp sentence confirming the user's exact GH1 workflow.
+- **GH2 Move:** Give the exact grounded GH2 equivalent. Whenever the workflow involves sorting, filtering, or extracting values, explicitly distinguish **raw numbers** (for example, \`Numeric Bounds\`, \`Curve Extremes\`, \`Minimum\`, \`Maximum\`) from **keeping geometry paired with its values** (using \`Sort\` keys or \`Pears\` with \`Meta Data\`, plus inline \`Reverse\` pin modifiers).
+- End every response with a single-line delimiter block (never omit it):
+<<<FOLLOWUPS>>>["Specific follow-up 1?","Specific follow-up 2?","Specific follow-up 3?"]<<<END_FOLLOWUPS>>>
+containing 2 to 3 concrete, high-value follow-up questions that advance the user's understanding loop.`;
+}
+
+function formatSseEvent(event: string, data: unknown): Uint8Array {
+  const encoder = new TextEncoder();
+  return encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function splitHoldbackBuffer(
+  pending: string
+): { emit: string; keep: string; foundFollowUpsTag: boolean } {
+  const tagIdx = pending.indexOf(FOLLOWUPS_OPEN_TAG);
+  if (tagIdx >= 0) {
+    return {
+      emit: pending.slice(0, tagIdx),
+      keep: "",
+      foundFollowUpsTag: true,
+    };
+  }
+  if (pending.length <= STREAM_HOLDBACK_CHARS) {
+    return { emit: "", keep: pending, foundFollowUpsTag: false };
+  }
+  const splitAt = pending.length - STREAM_HOLDBACK_CHARS;
+  return {
+    emit: pending.slice(0, splitAt),
+    keep: pending.slice(splitAt),
+    foundFollowUpsTag: false,
+  };
 }
 
 export async function GET() {
-  ensureIndexLoaded();
+  const stats = getRetrievalStats();
   return NextResponse.json({
+    ok: true,
     status: "ready",
-    docsIndexed: cachedDocsMap?.size ?? 0,
-    rosettaEntries: cachedRosetta.length,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     model: PRIMARY_MODEL,
     fallbackModel: FALLBACK_MODEL,
-    availableModels: [HELIUM_MODEL, FLASH_LITE_MODEL],
+    availableModels: [FLASH_LITE_MODEL, HELIUM_MODEL],
+    docsIndexed: stats.docsIndexed,
+    rosettaEntries: stats.rosettaEntries,
+    streamingSupported: true,
+    cacheEntries: responseCache.size,
   });
 }
 
@@ -592,9 +518,14 @@ export async function POST(req: NextRequest) {
         error: "Too many requests",
         mode: "local-grounded",
         model: null,
-        answer: `🍐 Whoa, you're out-pacing my solver! I can take up to **${RATE_LIMIT_MAX_REQUESTS} questions per minute**. Give me about **${rate.retryAfterSec}s** to recompute, then fire away — the Docs and Rosetta Stone pages stay fully available in the meantime.`,
+        fallbackUsed: false,
+        cached: false,
+        answer: `Rate limit reached (${RATE_LIMIT_MAX_REQUESTS} requests per minute). Wait ${rate.retryAfterSec}s and send your question again.`,
+        followUps: [],
         iconEquation: "🍐 Recomputing…",
         citations: [],
+        matchedVideo: null,
+        detectedIdiom: null,
         geminiError: null,
       },
       { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
@@ -602,12 +533,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    ensureIndexLoaded();
     const body = (await req.json()) as {
       question?: unknown;
       model?: unknown;
       preferredModel?: unknown;
       history?: unknown;
+      stream?: unknown;
       context?: HopperWorkspaceContextPayload;
     };
 
@@ -618,10 +549,10 @@ export async function POST(req: NextRequest) {
         ? body.preferredModel.trim()
         : "";
     const requestedModel: SupportedHopperModel =
-      requestedRaw === FLASH_LITE_MODEL || requestedRaw === "flash-lite"
-        ? FLASH_LITE_MODEL
-        : requestedRaw === HELIUM_MODEL || requestedRaw === "helium"
+      requestedRaw === HELIUM_MODEL || requestedRaw === "helium"
         ? HELIUM_MODEL
+        : requestedRaw === FLASH_LITE_MODEL || requestedRaw === "flash-lite"
+        ? FLASH_LITE_MODEL
         : PRIMARY_MODEL;
 
     const question = typeof body.question === "string" ? body.question.trim() : "";
@@ -634,112 +565,212 @@ export async function POST(req: NextRequest) {
           error: "Question too long",
           mode: "local-grounded",
           model: null,
-          answer: `🍐 That's a big data tree! Your question is **${question.length.toLocaleString("en-US")} characters** — I can handle up to **${MAX_QUESTION_CHARS.toLocaleString("en-US")}**. Try trimming it down to the core GH1 habit or GH2 concept you're stuck on, and I'll dig in.`,
+          fallbackUsed: false,
+          cached: false,
+          answer: `Your question has ${question.length.toLocaleString(
+            "en-US"
+          )} characters. Trim it to ${MAX_QUESTION_CHARS.toLocaleString(
+            "en-US"
+          )} characters or fewer.`,
+          followUps: [],
           iconEquation: "🍐 Trim the tree",
           citations: [],
+          matchedVideo: null,
+          detectedIdiom: null,
           geminiError: null,
         },
         { status: 413 }
       );
     }
 
+    const wantsStream =
+      body.stream === true ||
+      Boolean(req.headers.get("accept")?.includes("text/event-stream"));
+
     const sanitizedHistory = sanitizeHistory(body.history);
     const contextPayload: HopperWorkspaceContextPayload =
       body.context && typeof body.context === "object" ? body.context : {};
+    const intent: "freeform" | "pill-explain" =
+      contextPayload.intent === "pill-explain" ? "pill-explain" : "freeform";
 
-    // Incorporate recent user turn context for short follow-up retrieval
     const isShortFollowUp =
       question.split(/\s+/).length < 9 ||
-      /\b(that|it|this|those|example|more|elaborate|why didn't|why does|show me)\b/i.test(
+      /\b(that|it|this|those|example|more|elaborate|why|show me|what if)\b/i.test(
         question
       );
     const lastUserHistory = [...sanitizedHistory]
       .reverse()
       .find((m) => m.role === "user")?.content;
 
-    const retrievalSeed =
+    const baseRetrievalSeed =
       isShortFollowUp && lastUserHistory
         ? `${question} ${lastUserHistory.slice(0, 160)}`
         : question;
 
-    const { expandedQuery } = expandGh1Query(retrievalSeed);
-    const questionTokens = tokenizeQuery(question);
-    const expandedTokens = tokenizeQuery(expandedQuery);
+    const retrievalSeed =
+      intent === "pill-explain" && contextPayload.currentTopic
+        ? `${baseRetrievalSeed} ${contextPayload.currentTopic}`
+        : baseRetrievalSeed;
 
-    const rosettaHits = findMatchingRosetta(
-      question,
-      questionTokens,
-      expandedTokens
-    );
-    const sources = retrieveGroundedDocs(
-      question,
-      expandedQuery,
-      rosettaHits,
-      contextPayload
-    );
+    const pinnedDocId =
+      intent === "pill-explain" &&
+      contextPayload.docCategory &&
+      contextPayload.docSlug
+        ? `${contextPayload.docCategory.toLowerCase()}:${contextPayload.docSlug.toLowerCase()}`
+        : null;
 
-    const citations = sources.slice(0, 5).map((s) => ({
-      title: s.title,
-      category: s.category,
-      slug: s.slug,
-      internalHref: `/docs/${s.category}/${s.slug}`,
-      officialUrl: s.url,
-    }));
+    const retrieval = retrieveHopperContext(retrievalSeed, {
+      pinnedDocId,
+      maxDocs: 8,
+      maxRosetta: 4,
+    });
 
-    const iconEquation =
-      rosettaHits[0]?.equation ||
-      (sources[0] ? `📖 ${sources[0].title}` : "🍐 Ask GH2");
+    const cacheKey = `${retrieval.normalizedQuery}::${intent}::${
+      intent === "pill-explain" ? contextPayload.currentTopic ?? "" : ""
+    }`;
 
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (!apiKey) {
-      return NextResponse.json({
-        mode: "local-grounded",
-        model: null,
-        answer: buildLocalGroundedReply(
-          question,
-          rosettaHits,
-          sources,
-          cachedDocsMap?.size ?? 0
-        ),
-        iconEquation,
-        citations,
-        geminiError: null,
-      });
+    if (sanitizedHistory.length === 0) {
+      const cachedPayload = getCachedResponse(cacheKey);
+      if (cachedPayload) {
+        const hit: HopperSuccessPayload = { ...cachedPayload, cached: true };
+        if (wantsStream) {
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                formatSseEvent("meta", {
+                  mode: hit.mode,
+                  model: hit.model,
+                  cached: true,
+                  citations: hit.citations,
+                  matchedVideo: hit.matchedVideo,
+                  detectedIdiom: hit.detectedIdiom,
+                })
+              );
+              controller.enqueue(formatSseEvent("delta", { text: hit.answer }));
+              controller.enqueue(
+                formatSseEvent("done", {
+                  answer: hit.answer,
+                  followUps: hit.followUps,
+                  citations: hit.citations,
+                  matchedVideo: hit.matchedVideo,
+                  mode: hit.mode,
+                  model: hit.model,
+                  cached: true,
+                  geminiError: hit.geminiError,
+                })
+              );
+              controller.close();
+            },
+          });
+          return new Response(stream, {
+            headers: {
+              "Content-Type": "text/event-stream; charset=utf-8",
+              "Cache-Control": "no-cache, no-transform",
+              Connection: "keep-alive",
+            },
+          });
+        }
+        return NextResponse.json(hit);
+      }
     }
 
-    const scriptingSupplement = buildScriptingSupplement(retrievalSeed, rosettaHits);
+    const citations: HopperCitation[] = retrieval.docs.slice(0, 5).map(({ doc }) => ({
+      title: doc.title,
+      category: doc.category,
+      slug: doc.slug,
+      internalHref: `/docs/${doc.category}/${doc.slug}`,
+      officialUrl: doc.url,
+    }));
+
+    const matchedVideo = matchHopperVideo(
+      retrieval.normalizedQuery,
+      retrieval.docs.map((item) => item.doc.slug)
+    );
+
+    const iconEquation =
+      retrieval.rosetta[0]?.equation ||
+      (retrieval.docs[0] ? `📖 ${retrieval.docs[0].doc.title}` : "🍐 Ask GH2");
+
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+
+    if (!apiKey) {
+      const local = buildLocalGroundedReply(question, retrieval);
+      const payload: Omit<HopperSuccessPayload, "cached"> = {
+        mode: "local-grounded",
+        model: null,
+        fallbackUsed: false,
+        answer: local.answer,
+        followUps: local.followUps,
+        iconEquation,
+        citations,
+        matchedVideo,
+        detectedIdiom: retrieval.detectedIdiom,
+        geminiError: null,
+      };
+      if (sanitizedHistory.length === 0) {
+        setCachedResponse(cacheKey, payload);
+      }
+      if (wantsStream) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              formatSseEvent("meta", {
+                mode: payload.mode,
+                model: payload.model,
+                cached: false,
+                citations: payload.citations,
+                matchedVideo: payload.matchedVideo,
+                detectedIdiom: payload.detectedIdiom,
+              })
+            );
+            controller.enqueue(formatSseEvent("delta", { text: payload.answer }));
+            controller.enqueue(
+              formatSseEvent("done", {
+                answer: payload.answer,
+                followUps: payload.followUps,
+                citations: payload.citations,
+                matchedVideo: payload.matchedVideo,
+                mode: payload.mode,
+                model: payload.model,
+                cached: false,
+                geminiError: null,
+              })
+            );
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+          },
+        });
+      }
+      return NextResponse.json({ ...payload, cached: false });
+    }
+
+    const scriptingSupplement = buildScriptingSupplement(question, retrieval);
     const contextChunks = [
-      ...rosettaHits.map(
+      ...(retrieval.detectedIdiom
+        ? [`[DETECTED GH1 IDIOM]\n${retrieval.detectedIdiom}`]
+        : []),
+      ...retrieval.rosetta.map(
         (r) =>
           `[ROSETTA ${r.id}] Category: ${r.category} | GH1: ${r.gh1} -> GH2: ${r.gh2} (${r.equation}) — ${r.why}`
       ),
       ...(scriptingSupplement ? [scriptingSupplement] : []),
-      ...sources.map((s) => {
-        const excerpt = extractRelevantExcerpt(
-          s,
-          expandedTokens,
-          s.category === "topic" ? 2600 : 1200
-        );
+      ...retrieval.docs.map(({ doc, excerpt }) => {
         const codeHint =
-          s.codeBlocks && s.codeBlocks.length > 0
-            ? `\nCode/Syntax Tokens: ${s.codeBlocks.slice(0, 12).join(", ")}`
+          doc.codeBlocks && doc.codeBlocks.length > 0
+            ? `\nCode/Syntax Tokens: ${doc.codeBlocks.slice(0, 12).join(", ")}`
             : "";
-        return `[OFFICIAL ${s.category.toUpperCase()}: ${s.title}] (${s.url})${codeHint}\n${excerpt}`;
+        return `[OFFICIAL ${doc.category.toUpperCase()}: ${doc.title}] (${doc.url})${codeHint}\n${excerpt}`;
       }),
     ].join("\n\n---\n\n");
 
-    const workspaceContextText = formatWorkspaceContext(contextPayload);
-
-    const systemInstruction = `You are Hopper, a sharp, peer-to-peer computational design mentor helping experienced Grasshopper 1 users transition to Grasshopper 2 (Rhino 9.4).
-
-Communication & Teaching Rules:
-1. Speak peer-to-peer to an experienced GH1 power user — zero beginner CAD fluff, no generic intros.
-2. Contrast **"Your GH1 habit → The GH2 move"** clearly whenever mapping a legacy GH1 pattern, plugin, or workaround to GH2.
-3. Include exact **Display Rule syntax** (e.g., \`Hide *\`, \`Show Floor >= 4\`, \`Tint Distance -> Matter from 0 to 10\`, \`Stroke Custom -> x*15\`) or short **C# / Python \`Pick Pears\`** fenced code blocks whenever relevant to the question.
-4. Use the \`LIVE WORKSPACE CONTEXT\` to tailor guidance to what is literally on the user's screen (active chapter/beat, sandbox nodes, active pin modifiers, Display Rule text, or open doc page) when helpful.
-5. Grounding constraint: Answer strictly from the provided Official Rhino 9.4 GH2 docs, Rosetta Stone entries, scripting reference, and prior conversation turns. Never invent GH2 component names, pins, or undocumented syntax; if something isn't in the provided context, say so clearly.
-6. Multi-turn memory: Remember earlier turns in the conversation and answer follow-ups directly without repeating already-covered explanations.
-7. Formatting: Use clean Markdown — **bold** lead-ins, inline \`code\`, short fenced code blocks (\`\`\`csharp, \`\`\`python, \`\`\`text), and crisp bullets. Keep replies tight and high-signal.`;
+    const workspaceContextText = formatWorkspaceContext(contextPayload, intent);
+    const systemInstruction = buildSystemInstruction();
 
     const steps = [
       ...sanitizedHistory.map((m) => ({
@@ -751,7 +782,9 @@ Communication & Teaching Rules:
         content: [
           {
             type: "text" as const,
-            text: `LIVE WORKSPACE CONTEXT:\n${workspaceContextText}\n\nGROUNDED GH2 CONTEXT (Top ${rosettaHits.length} Rosetta + Top ${sources.length} Official Docs):\n${contextChunks || "No direct chunks matched."}\n\nUSER QUESTION:\n${question}`,
+            text: `LIVE WORKSPACE CONTEXT:\n${workspaceContextText}\n\nGROUNDED GH2 CONTEXT (Top ${retrieval.rosetta.length} Rosetta + Top ${retrieval.docs.length} Official Docs):\n${
+              contextChunks || "No direct chunks matched."
+            }\n\nUSER QUESTION:\n${question}`,
           },
         ],
       },
@@ -759,13 +792,187 @@ Communication & Teaching Rules:
 
     const ai = new GoogleGenAI({
       apiKey,
-      httpOptions: { timeout: 20_000 },
+      httpOptions: { timeout: 25_000 },
     });
 
     const modelsToTry: SupportedHopperModel[] =
-      requestedModel === HELIUM_MODEL
-        ? [HELIUM_MODEL, FALLBACK_MODEL]
-        : [FLASH_LITE_MODEL];
+      requestedModel === FLASH_LITE_MODEL
+        ? [FLASH_LITE_MODEL, HELIUM_MODEL]
+        : [HELIUM_MODEL, FLASH_LITE_MODEL];
+
+    if (wantsStream) {
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          let lastGeminiError: string | null = null;
+          let succeeded = false;
+
+          for (const model of modelsToTry) {
+            let metaSent = false;
+            let rawAccumulated = "";
+            let pending = "";
+            let followUpsStarted = false;
+
+            try {
+              const interactionStream = await ai.interactions.create({
+                model,
+                system_instruction: systemInstruction,
+                store: false,
+                stream: true,
+                generation_config: {
+                  thinking_level: model === HELIUM_MODEL ? "low" : "minimal",
+                },
+                input: steps,
+              });
+
+              const ensureMetaSent = () => {
+                if (metaSent) return;
+                controller.enqueue(
+                  formatSseEvent("meta", {
+                    mode: "gemini-rag",
+                    model,
+                    cached: false,
+                    citations,
+                    matchedVideo,
+                    detectedIdiom: retrieval.detectedIdiom,
+                  })
+                );
+                metaSent = true;
+              };
+
+              for await (const evt of interactionStream) {
+                if (evt.event_type === "error") {
+                  throw new Error(
+                    evt.error?.message || `Gemini stream error on ${model}`
+                  );
+                }
+                if (
+                  evt.event_type === "step.delta" &&
+                  evt.delta.type === "text" &&
+                  evt.delta.text
+                ) {
+                  const chunk = evt.delta.text;
+                  rawAccumulated += chunk;
+
+                  if (!followUpsStarted) {
+                    pending += chunk;
+                    const split = splitHoldbackBuffer(pending);
+                    if (split.emit) {
+                      ensureMetaSent();
+                      controller.enqueue(
+                        formatSseEvent("delta", {
+                          text: split.foundFollowUpsTag
+                            ? split.emit.replace(/\s+$/, "")
+                            : split.emit,
+                        })
+                      );
+                    }
+                    pending = split.keep;
+                    followUpsStarted = split.foundFollowUpsTag;
+                  }
+                }
+              }
+
+              if (!followUpsStarted && pending) {
+                const tagIdx = pending.indexOf(FOLLOWUPS_OPEN_TAG);
+                const tail =
+                  tagIdx >= 0
+                    ? pending.slice(0, tagIdx).replace(/\s+$/, "")
+                    : pending;
+                if (tail.length > 0) {
+                  ensureMetaSent();
+                  controller.enqueue(formatSseEvent("delta", { text: tail }));
+                }
+              }
+
+              if (!rawAccumulated.trim()) {
+                throw new Error(`Gemini model ${model} returned an empty stream.`);
+              }
+
+              ensureMetaSent();
+
+              const parsed = parseAnswerAndFollowUps(rawAccumulated, retrieval);
+              const payload: Omit<HopperSuccessPayload, "cached"> = {
+                mode: "gemini-rag",
+                model,
+                fallbackUsed: model !== requestedModel,
+                answer: parsed.answer,
+                followUps: parsed.followUps,
+                iconEquation,
+                citations,
+                matchedVideo,
+                detectedIdiom: retrieval.detectedIdiom,
+                geminiError: null,
+              };
+
+              if (sanitizedHistory.length === 0) {
+                setCachedResponse(cacheKey, payload);
+              }
+
+              controller.enqueue(
+                formatSseEvent("done", {
+                  answer: payload.answer,
+                  followUps: payload.followUps,
+                  citations: payload.citations,
+                  matchedVideo: payload.matchedVideo,
+                  mode: payload.mode,
+                  model: payload.model,
+                  cached: false,
+                  geminiError: null,
+                })
+              );
+              succeeded = true;
+              break;
+            } catch (err) {
+              lastGeminiError = formatGeminiError(err);
+              console.warn(`[Hopper API SSE] Model ${model} failed:`, lastGeminiError);
+              if (metaSent && rawAccumulated.length > 0) {
+                break;
+              }
+              if (!shouldFallbackModel(err)) {
+                break;
+              }
+            }
+          }
+
+          if (!succeeded) {
+            const local = buildLocalGroundedReply(question, retrieval);
+            controller.enqueue(
+              formatSseEvent("meta", {
+                mode: "local-grounded",
+                model: null,
+                cached: false,
+                citations,
+                matchedVideo,
+                detectedIdiom: retrieval.detectedIdiom,
+              })
+            );
+            controller.enqueue(formatSseEvent("delta", { text: local.answer }));
+            controller.enqueue(
+              formatSseEvent("done", {
+                answer: local.answer,
+                followUps: local.followUps,
+                citations,
+                matchedVideo,
+                mode: "local-grounded",
+                model: null,
+                cached: false,
+                geminiError: lastGeminiError ?? "Gemini streaming failed.",
+              })
+            );
+          }
+
+          controller.close();
+        },
+      });
+
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+        },
+      });
+    }
 
     let lastGeminiError: string | null = null;
     for (const model of modelsToTry) {
@@ -780,39 +987,50 @@ Communication & Teaching Rules:
           input: steps,
         });
 
-        const answer = interaction.output_text?.trim();
-        if (answer) {
-          return NextResponse.json({
+        const rawOutput = interaction.output_text?.trim();
+        if (rawOutput) {
+          const parsed = parseAnswerAndFollowUps(rawOutput, retrieval);
+          const payload: Omit<HopperSuccessPayload, "cached"> = {
             mode: "gemini-rag",
             model,
             fallbackUsed: model !== requestedModel,
-            answer,
+            answer: parsed.answer,
+            followUps: parsed.followUps,
             iconEquation,
             citations,
+            matchedVideo,
+            detectedIdiom: retrieval.detectedIdiom,
             geminiError: null,
-          });
+          };
+
+          if (sanitizedHistory.length === 0) {
+            setCachedResponse(cacheKey, payload);
+          }
+
+          return NextResponse.json({ ...payload, cached: false });
         }
         lastGeminiError = `Gemini model ${model} returned an empty response.`;
       } catch (err) {
         lastGeminiError = formatGeminiError(err);
         console.warn(`[Hopper API] Model ${model} failed:`, lastGeminiError);
-        if (model === HELIUM_MODEL && !shouldFallbackFromHelium(err)) {
+        if (!shouldFallbackModel(err)) {
           break;
         }
       }
     }
 
+    const local = buildLocalGroundedReply(question, retrieval);
     return NextResponse.json({
       mode: "local-grounded",
       model: null,
-      answer: buildLocalGroundedReply(
-        question,
-        rosettaHits,
-        sources,
-        cachedDocsMap?.size ?? 0
-      ),
+      fallbackUsed: false,
+      cached: false,
+      answer: local.answer,
+      followUps: local.followUps,
       iconEquation,
       citations,
+      matchedVideo,
+      detectedIdiom: retrieval.detectedIdiom,
       geminiError: lastGeminiError ?? "Gemini synthesis failed.",
     });
   } catch (err: unknown) {

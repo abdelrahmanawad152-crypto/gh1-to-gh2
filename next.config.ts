@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   // (data/gh2-docs.json + data/rosetta-stone-seed.json) into each function.
   outputFileTracingIncludes: {
     "/api/hopper": ["./data/**/*"],
+    "/api/v2/docs": ["./data/**/*"],
     "/docs/**": ["./data/**/*"],
     "/docs": ["./data/**/*"],
     "/rosetta": ["./data/**/*"],
